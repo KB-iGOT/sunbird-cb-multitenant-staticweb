@@ -9,7 +9,7 @@ import { TranslateService } from '@ngx-translate/core'
 import { TenantAppConfig } from '../models/tenant.interface'
 
 const API_END_POINTS = {
-  FORM_READ: `/assets/tenants/tenant1.json`,
+  FORM_READ: `/apis/v1/form/read`,
 }
 
 @Injectable({
