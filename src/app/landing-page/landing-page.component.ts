@@ -748,16 +748,25 @@ private readonly EXCLUDED_TAGS: string[] = [
             version === this.translationVersion
           ) {
 
-            const leadingWhitespace =
-              /^\s*/.exec(item.originalText)?.[0] ?? '';
+            const originalText = item.originalText;
 
-            const trailingWhitespace =
-              /\s*$/.exec(item.originalText)?.[0] ?? '';
+            const leadingWhitespaceLength =
+              originalText.length - originalText.trimStart().length;
+
+            const trailingWhitespaceLength =
+              originalText.length - originalText.trimEnd().length;
+
+            const leadingWhitespace = originalText.slice(
+              0,
+              leadingWhitespaceLength
+            );
+
+            const trailingWhitespace = originalText.slice(
+              originalText.length - trailingWhitespaceLength
+            );
 
             item.node.nodeValue =
-              leadingWhitespace +
-              translated +
-              trailingWhitespace;
+              leadingWhitespace + translated + trailingWhitespace;
           }
 
           completed++;
