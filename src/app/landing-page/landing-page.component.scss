@@ -583,3 +583,20 @@
         max-width: 100%;
     }
 }
+
+
+.custom-select {
+  background-color: transparent;
+  color: #fff;            // the closed select stays white on the header
+  border: none;
+  cursor: pointer;
+
+  option {
+    color: #1b1b1b;       // dark text in the open list
+    background-color: #fff;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
