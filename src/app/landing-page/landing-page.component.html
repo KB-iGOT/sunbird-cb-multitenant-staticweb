@@ -56,8 +56,8 @@
           </button>
           <div *ngIf="nav.type === 'adikarmayogiLanguage'" class="language flex items-center justify-center nav-link">
             <img src="./assets/images/translate.svg" alt="language-icon" class="mr-2 img-icon">
-            <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="onLanguageChange($event)" [disabled]="isTranslating">
-              <option [value]="item.code" *ngFor="let item of languages">{{item.name}}</option>
+            <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="onLanguageChange($event)">
+              <option [value]="item.code" *ngFor="let item of translationLanguages">{{item.name}}</option>
             </select>
           </div>
         </ng-container>
