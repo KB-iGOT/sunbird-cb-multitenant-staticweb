@@ -54,14 +54,6 @@
             <mat-icon class="mr-2 mat-icon" *ngIf="nav.icon">{{ nav.icon }}</mat-icon>
             {{ copiedNav === nav ? nav.copiedLabel : nav.label }}
           </button>
-
-          <!-- type 'language': language picker -->
-          <!-- <div *ngIf="nav.type === 'language'" class="language flex items-center justify-center nav-link">
-            <img src="./assets/images/translate.svg" alt="language-icon" class="mr-2 img-icon">
-            <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="languageChange($event)" disabled>
-              <option [value]="item.key" *ngFor="let item of languages">{{item.value}}</option>
-            </select>
-          </div> -->
           <div *ngIf="nav.type === 'adikarmayogiLanguage'" class="language flex items-center justify-center nav-link">
             <img src="./assets/images/translate.svg" alt="language-icon" class="mr-2 img-icon">
             <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="onLanguageChange($event)" [disabled]="isTranslating">
@@ -69,27 +61,7 @@
             </select>
           </div>
         </ng-container>
-<!-- 
-        <div class="language-container">
 
-  <label for="language">
-    Select Language:
-  </label>
-
- <select
-  [value]="currentLanguage"
-  (change)="onLanguageChange($event)"
-  [disabled]="isTranslating"
->
-  <option
-    *ngFor="let language of translationLanguages"
-    [value]="language.code"
-  >
-    {{ language.name }}
-  </option>
-</select>
-
-</div> -->
 
       </nav>
       <a class="mat-button login-button h-10" [ngStyle]="loginButtonStyle"

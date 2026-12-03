@@ -123,8 +123,8 @@ private readonly EXCLUDED_TAGS: string[] = [
   'MAT-ICON'
 ];
 
-  private translationCache = new Map<string, string>();
-  private originalTextMap = new Map<Text, string>();
+  private readonly translationCache = new Map<string, string>();
+  private readonly originalTextMap = new Map<Text, string>();
   private translationVersion = 0;
 
   private readonly excludedTags = [
@@ -144,7 +144,7 @@ private readonly EXCLUDED_TAGS: string[] = [
     private route: ActivatedRoute,
     private eventSvc: EventService,
     private telemetrySvc: AppTelemetryService,
-    private http: HttpClient
+    readonly http: HttpClient
   ) {
     const lang = localStorage.getItem('lang');
     if (lang) this.currentLanguage = lang;
@@ -664,7 +664,7 @@ private readonly EXCLUDED_TAGS: string[] = [
       const node = walker.currentNode as Text;
 
       if (!this.originalTextMap.has(node)) {
-        this.originalTextMap.set(node, node.nodeValue || '');
+        this.originalTextMap.set(node, node.nodeValue ?? '');
       }
 
       nodes.push({
@@ -749,10 +749,10 @@ private readonly EXCLUDED_TAGS: string[] = [
           ) {
 
             const leadingWhitespace =
-              item.originalText.match(/^\s*/)?.[0] || '';
+              /^\s*/.exec(item.originalText)?.[0] ?? '';
 
             const trailingWhitespace =
-              item.originalText.match(/\s*$/)?.[0] || '';
+              /\s*$/.exec(item.originalText)?.[0] ?? '';
 
             item.node.nodeValue =
               leadingWhitespace +
