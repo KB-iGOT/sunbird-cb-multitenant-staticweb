@@ -53,7 +53,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   };
   private static readonly DEFAULT_ACCENT_LENGTH = 96;
   private static readonly DEFAULT_ACCENT_THICKNESS = 12;
-  private static readonly NAV_TYPES: TenantNavigationType[] = ['link', 'scroll', 'copy', 'language'];
+  private static readonly NAV_TYPES: TenantNavigationType[] = ['link', 'scroll', 'copy', 'language', 'adikarmayogiLanguage'];
   private static readonly DEFAULT_COPIED_LABEL = 'Copied!';
   /** How long the 'Copied!' label replaces the nav label */
   private static readonly COPIED_FEEDBACK_MS = 2000;
@@ -243,9 +243,11 @@ private readonly EXCLUDED_TAGS: string[] = [
 
   /** Older configurations only carry a label and a url, they keep behaving as links. */
   private static resolveNavType(nav: TenantNavigation): TenantNavigationType {
-    const type = String(nav.type || '').toLowerCase() as TenantNavigationType;
-    if (LandingPageComponent.NAV_TYPES.indexOf(type) > -1) {
-      return type;
+    // matched case-insensitively, but the canonical spelling is returned since the template compares it exactly
+    const type = String(nav.type || '').toLowerCase();
+    const known = LandingPageComponent.NAV_TYPES.find(t => t.toLowerCase() === type);
+    if (known) {
+      return known;
     }
     return nav.label === 'Language' ? 'language' : 'link';
   }

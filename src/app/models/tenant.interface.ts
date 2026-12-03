@@ -28,8 +28,9 @@ export interface TenantBranding {
  * - 'scroll'   smooth scrolls to the section named by `sectionId`
  * - 'copy'     copies `copyText` (or the label) to the clipboard
  * - 'language' renders the language picker instead of a link
+ * - 'adikarmayogiLanguage' renders the Adi Karmayogi translation language select
  */
-export type TenantNavigationType = 'link' | 'scroll' | 'copy' | 'language';
+export type TenantNavigationType = 'link' | 'scroll' | 'copy' | 'language' | 'adikarmayogiLanguage';
 
 export interface TenantNavigation {
   label: string;
