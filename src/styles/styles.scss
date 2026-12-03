@@ -2,6 +2,7 @@
 @import 'ws-mixins';
 @import './utility.scss';
 
+
 @include print {
   * {
     display: none !important;
@@ -1537,4 +1538,8 @@ ngx-guided-tour {
   .banner-container-solo .banner-image-solo {  // single-banner variant
     object-fit: unset !important;
   }
+}
+
+.translated-content {
+  font-family: 'Noto Sans Ol Chiki', sans-serif !important;
 }

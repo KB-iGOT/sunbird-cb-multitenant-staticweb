@@ -18,7 +18,8 @@ import { EventService } from '../services/event.service';
 import { AppTelemetryService } from '../services/telemetry.service';
 import { LANGUAGES } from '../constant/app.constant';
 import { resolveJagoChatbot } from '../chatbot/chatbot.config';
-
+import { HttpClient } from '@angular/common/http';
+import { timeout } from 'rxjs/operators';
 @Component({
   selector: 'app-landing-page',
   templateUrl: './landing-page.component.html',
@@ -84,6 +85,55 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   languages = LANGUAGES;
   baseURl: string = ''
   id: string | null = null;
+  translationApiUrl =
+  'https://adivaani.tribal.gov.in/api/translation/translate';
+
+  sourceLanguage = 'eng';
+
+  translationLanguages = [
+    { name: 'English', code: 'eng' },
+    { name: 'Hindi', code: 'hin' },
+    { name: 'Santali', code: 'sat' },
+    { name: 'Gondi', code: 'gnd' },
+    { name: 'Mundari', code: 'mun' },
+    { name: 'Bhili', code: 'bhili' },
+    { name: 'Bettakuruba', code: 'bettakuruba' },
+    { name: 'Garo', code: 'garo' },
+    { name: 'Kokborok', code: 'kokborok' },
+    { name: 'Koya', code: 'koya' },
+    { name: 'Kui', code: 'kui' }
+  ];
+
+  isTranslating = false;
+
+  // Elements that should not be translated
+private readonly EXCLUDED_TAGS: string[] = [
+  'SCRIPT',
+  'STYLE',
+  'NOSCRIPT',
+  'CODE',
+  'PRE',
+  'TEXTAREA',
+  'INPUT',
+  'SELECT',
+  'OPTION',
+  'SVG',
+  'CANVAS',
+  'A',
+  'MAT-ICON'
+];
+
+  private readonly translationCache = new Map<string, string>();
+  private readonly originalTextMap = new Map<Text, string>();
+  private translationVersion = 0;
+
+  private readonly excludedTags = [
+    'SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE',
+    'TEXTAREA', 'INPUT', 'SELECT', 'OPTION',
+    'SVG', 'CANVAS'
+  ];
+
+  private readonly concurrentRequests = 3;
 
   @ViewChild('carouselTrack', { static: false }) carouselTrack!: ElementRef;
 
@@ -94,6 +144,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     private route: ActivatedRoute,
     private eventSvc: EventService,
     private telemetrySvc: AppTelemetryService,
+    readonly http: HttpClient
   ) {
     const lang = localStorage.getItem('lang');
     if (lang) this.currentLanguage = lang;
@@ -163,6 +214,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Keeps the enabled navigation items and resolves what each of them does on click. */
   private resolveNavigation(): void {
     const navigation: TenantNavigation[] = (this.tenant && this.tenant.navigation) || [];
+    console.log('navigation--', navigation)
     this.navItems = navigation
       .filter(nav => nav && LandingPageComponent.isNavEnabled(nav))
       .map(nav => LandingPageComponent.buildNavItem(nav));
@@ -518,5 +570,244 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       }
     }, 5000); // Move every 5 seconds
+  }
+
+  async onLanguageChange(event: any): Promise<void> {
+
+    const targetLanguage =
+      typeof event === 'string'
+        ? event
+        : event.target.value;
+
+    this.currentLanguage = targetLanguage;
+
+    localStorage.setItem('lang', targetLanguage);
+
+    const version = ++this.translationVersion;
+
+    // Restore original English text
+    if (targetLanguage === 'eng') {
+
+      this.originalTextMap.forEach((originalText, node) => {
+        if (node.isConnected) {
+          node.nodeValue = originalText;
+        }
+      });
+
+      this.isTranslating = false;
+      return;
+    }
+
+    this.isTranslating = true;
+
+    await this.translatePage(targetLanguage, version);
+  }
+
+  private extractTextNodes(root: HTMLElement): {
+      node: Text;
+      originalText: string;
+    }[] {
+
+    const walker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_TEXT,
+      {
+        acceptNode: (node: Node) => {
+
+          const text = node.nodeValue?.trim();
+
+          if (!text) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          const parent = node.parentElement;
+
+          if (!parent) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          if (this.excludedTags.includes(parent.tagName)) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          if (
+            parent.closest(
+              '[data-no-translate], [contenteditable="true"], [nodtranslate]'
+            )
+            || this.EXCLUDED_TAGS.includes(parent.tagName)
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          const style = window.getComputedStyle(parent);
+
+          if (
+            style.display === 'none' ||
+            style.visibility === 'hidden' ||
+            parent.getClientRects().length === 0
+          ) {
+            return NodeFilter.FILTER_REJECT;
+          }
+
+          return NodeFilter.FILTER_ACCEPT;
+        }
+      }
+    );
+
+    const nodes: {
+      node: Text;
+      originalText: string;
+    }[] = [];
+
+    while (walker.nextNode()) {
+
+      const node = walker.currentNode as Text;
+
+      if (!this.originalTextMap.has(node)) {
+        this.originalTextMap.set(node, node.nodeValue ?? '');
+      }
+
+      nodes.push({
+        node,
+        originalText: this.originalTextMap.get(node)!
+      });
+    }
+
+    return nodes;
+  }
+
+  private async translateText(
+    text: string,
+    targetLanguage: string
+  ): Promise<string> {
+
+    const cacheKey = `${this.sourceLanguage}_${targetLanguage}_${text}`;
+
+    if (this.translationCache.has(cacheKey)) {
+      return this.translationCache.get(cacheKey)!;
+    }
+
+    const payload = {
+      text,
+      source_language: this.sourceLanguage,
+      target_language: targetLanguage
+    };
+
+    const response = await this.http
+      .post<any>(this.translationApiUrl, payload)
+      .pipe(timeout(70000))
+      .toPromise();
+
+    const translatedText = response?.translated_text;
+
+    if (!translatedText) {
+      throw new Error('Empty translation response');
+    }
+
+    this.translationCache.set(cacheKey, translatedText);
+
+    return translatedText;
+  }
+
+  private async translatePage(
+    targetLanguage: string,
+    version: number
+  ): Promise<void> {
+
+    const textNodes = this.extractTextNodes(document.body);
+
+    console.log('[Adivaani] Total text nodes:', textNodes.length);
+
+    let completed = 0;
+    let failed = 0;
+    let index = 0;
+
+    const worker = async (): Promise<void> => {
+
+      while (
+        index < textNodes.length &&
+        version === this.translationVersion
+      ) {
+
+        const currentIndex = index++;
+        const item = textNodes[currentIndex];
+
+        if (!item.node.isConnected) {
+          continue;
+        }
+
+        try {
+
+          const translated = await this.translateText(
+            item.originalText.trim(),
+            targetLanguage
+          );
+
+          if (
+            item.node.isConnected &&
+            version === this.translationVersion
+          ) {
+
+            const originalText = item.originalText;
+
+            const leadingWhitespaceLength =
+              originalText.length - originalText.trimStart().length;
+
+            const trailingWhitespaceLength =
+              originalText.length - originalText.trimEnd().length;
+
+            const leadingWhitespace = originalText.slice(
+              0,
+              leadingWhitespaceLength
+            );
+
+            const trailingWhitespace = originalText.slice(
+              originalText.length - trailingWhitespaceLength
+            );
+
+            item.node.nodeValue =
+              leadingWhitespace + translated + trailingWhitespace;
+          }
+
+          completed++;
+
+        } catch (error) {
+
+          failed++;
+
+          console.error(
+            '[Adivaani] Translation failed:',
+            item.originalText,
+            error
+          );
+        }
+
+        console.log(
+          `[Adivaani] Progress: ${completed + failed}/${textNodes.length}`
+        );
+      }
+    };
+
+    try {
+
+      await Promise.all(
+        Array.from(
+          { length: this.concurrentRequests },
+          () => worker()
+        )
+      );
+
+    } finally {
+
+      if (version === this.translationVersion) {
+        this.isTranslating = false;
+      }
+
+      console.log('[Adivaani] Translation completed', {
+        total: textNodes.length,
+        successful: completed,
+        failed
+      });
+    }
   }
 }

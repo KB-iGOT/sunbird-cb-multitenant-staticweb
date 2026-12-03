@@ -19,6 +19,7 @@
 
   <!-- Hero Section with Blue Gradient -->
   <section id="hero" class="relative blue-gradient text-white pt-5 pb-40">
+    
     <div class="disc1 absolute top-0 left-0 translate-z-0">
       <img src="/assets/images/oval-disc1.svg" alt="Decorative Disc 1" class="w-40 h-40" />
     </div>
@@ -53,15 +54,14 @@
             <mat-icon class="mr-2 mat-icon" *ngIf="nav.icon">{{ nav.icon }}</mat-icon>
             {{ copiedNav === nav ? nav.copiedLabel : nav.label }}
           </button>
-
-          <!-- type 'language': language picker -->
-          <div *ngIf="nav.type === 'language'" class="language flex items-center justify-center nav-link">
+          <div *ngIf="nav.type === 'adikarmayogiLanguage'" class="language flex items-center justify-center nav-link">
             <img src="./assets/images/translate.svg" alt="language-icon" class="mr-2 img-icon">
-            <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="languageChange($event)" disabled>
-              <option [value]="item.key" *ngFor="let item of languages">{{item.value}}</option>
+            <select name="language" class="custom-select" [(ngModel)]="currentLanguage" (change)="onLanguageChange($event)" [disabled]="isTranslating">
+              <option [value]="item.code" *ngFor="let item of languages">{{item.name}}</option>
             </select>
           </div>
         </ng-container>
+
 
       </nav>
       <a class="mat-button login-button h-10" [ngStyle]="loginButtonStyle"
@@ -106,6 +106,8 @@
         </div>
       </div>
     </div>
+
+    
 
     <!-- Wave Shape -->
     <div class="absolute bottom-minum5 left-0 right-0">
