@@ -1,13 +1,23 @@
-import { Component, OnInit, ViewEncapsulation, AfterViewInit, ElementRef, ViewChild, OnDestroy } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, AfterViewInit, ElementRef, ViewChild, OnDestroy, HostListener } from '@angular/core';
 import { TenantService } from '../services/tenant.service';
 import {
   ResolvedGalleryDecoration,
+  ResolvedCustomHeroSlide,
+  ResolvedCustomHeroText,
+  ResolvedCustomNavItem,
+  ResolvedCustomShowcasedCourseStrip,
   ResolvedNavItem,
   ResolvedTitleAccent,
   TenantConfig,
   TenantFooter,
   TenantGalleryDecoration,
   TenantLoginButton,
+  TenantCustomHeaderNavbar,
+  TenantCustomHeroAccent,
+  TenantCustomHeroSection,
+  TenantCustomHeroText,
+  TenantCustomNavigation,
+  TenantCustomNavigationStyle,
   TenantNavigation,
   TenantNavigationType,
 } from '../models/tenant.interface';
@@ -51,11 +61,21 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private static readonly DEFAULT_ACCENT_LENGTH = 96;
   private static readonly DEFAULT_ACCENT_THICKNESS = 12;
   private static readonly NAV_TYPES: TenantNavigationType[] = ['link', 'scroll', 'copy', 'language'];
+  private static readonly CUSTOM_NAV_TYPES = ['scroll', 'internal', 'external', 'dropdown', 'login'];
   private static readonly DEFAULT_COPIED_LABEL = 'Copied!';
   /** How long the 'Copied!' label replaces the nav label */
   private static readonly COPIED_FEEDBACK_MS = 2000;
+  private static readonly CUSTOM_HERO_DEFAULTS = {
+    background: '#475569', overlay: '#000000', overlayOpacity: 0.45,
+    tagline: 'Learn & Grow', heading: 'Discover Your\nPotential',
+    subheading: 'Turn Your Passion Into Action', description: '',
+  };
 
   tenant: TenantConfig | null = null;
+  /** Complete header width from branding; null preserves the existing container-balanced layout. */
+  headerWidth: string | null = null;
+  headerPaddingHorizontal: string | null = null;
+  headerPaddingVertical: string | null = null;
   logoHeight: string | null = null;
   logoWidth: string | null = null;
   /** Resolved accent (image + position + rotation) per section, driven by the form configuration */
@@ -70,6 +90,34 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   loginButtonStyle: { [key: string]: string } = {};
   /** Enabled navigation items from the form configuration, with their behaviour resolved */
   navItems: ResolvedNavItem[] = [];
+  customNavbarEnabled = false;
+  customNavItems: ResolvedCustomNavItem[] = [];
+  customNavbarStyle: { [key: string]: string } = {};
+  customNavListStyle: { [key: string]: string } = {};
+  customDropdownStyle: { [key: string]: string } = {};
+  customMobileMenuOpen = false;
+  customHeroEnabled = false;
+  customHeroStyle: { [key: string]: string } = {};
+  customHeroOverlayStyle: { [key: string]: string } = {};
+  customHeroContent: { [key: string]: ResolvedCustomHeroText } = {};
+  customHeroAccentStyles: { top: { [key: string]: string }; bottom: { [key: string]: string } } = {
+    top: {}, bottom: {},
+  };
+  customHeroAccentVisible = { top: false, bottom: false };
+  customHeroCarouselStyle: { [key: string]: string } = {};
+  customHeroIndicatorStyle: { [key: string]: string } = {};
+  customHeroSlides: ResolvedCustomHeroSlide[] = [];
+  customHeroSlideIndex = 0;
+  customHeroIndicatorsVisible = false;
+  customHeroMarqueeItems: string[] = [];
+  customHeroMarqueeStyle: { [key: string]: string } = {};
+  customHeroMarqueePaused = false;
+  customHeroMarqueePauseOnHover = true;
+  customShowcasedCourseStrips: ResolvedCustomShowcasedCourseStrip[] = [];
+  private customHeroAutoplay = false;
+  private customHeroAutoplayInterval = 5000;
+  private customHeroTimer: any;
+  openDropdown: ResolvedCustomNavItem | null = null;
   /** Item whose text was just copied, so the template can confirm it */
   copiedNav: ResolvedNavItem | null = null;
   private copiedTimeout: any;
@@ -79,6 +127,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   currentLanguage: string = 'en';
   languages = LANGUAGES;
   baseURl: string = ''
+  customPortalURL: string = '';
   id: string | null = null;
 
   @ViewChild('carouselTrack', { static: false }) carouselTrack!: ElementRef;
@@ -98,10 +147,20 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   ngOnInit(): void {
     this.id = this.route.snapshot.paramMap.get('id');
     this.tenant = this.initService.configDetails;
+    this.headerWidth = this.normalizeLogoDimension(this.tenant?.branding?.headerWidth, 'width');
+    this.headerPaddingHorizontal = LandingPageComponent.validStyle(
+      'padding-left', this.tenant?.branding?.headerPaddingHorizontal
+    );
+    if (!this.headerPaddingHorizontal) this.headerPaddingHorizontal = null;
+    this.headerPaddingVertical = LandingPageComponent.validStyle(
+      'padding-top', this.tenant?.branding?.headerPaddingVertical
+    );
+    if (!this.headerPaddingVertical) this.headerPaddingVertical = null;
     this.logoHeight = this.normalizeLogoDimension(this.tenant?.branding?.height, 'height');
     this.logoWidth = this.normalizeLogoDimension(this.tenant?.branding?.width, 'width');
     this.normalizeSliderBanners();
     this.baseURl = this.initService.appConfig.portalURL;
+    this.customPortalURL = this.initService.appConfig.customPortalURL;
     if(this.tenant && this.tenant.content &&
       this.tenant.content.showcasedCourses &&
       this.tenant.content.showcasedCourses.stripWidgetData && this.tenant.content.showcasedCourses.stripWidgetData.strips &&
@@ -115,7 +174,10 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
         }
       };
     }
+    this.resolveCustomShowcasedCourses();
     this.resolveNavigation();
+    this.resolveCustomNavigation();
+    this.resolveCustomHero();
     this.resolveTitleAccents();
     this.resolveGalleryDecoration();
     this.resolveLoginButton();
@@ -131,7 +193,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private normalizeLogoDimension(value: unknown, property: 'height' | 'width'): string | null {
     if (typeof value !== 'string') return null;
 
-    const normalized = value.trim().replace(/;+$/, '').trim();
+    const normalized = LandingPageComponent.stripCssTerminators(value);
     if (!normalized) return null;
 
     const style = document.createElement('div').style;
@@ -210,6 +272,573 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (section) {
       section.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
+  }
+
+  /** Resolves the optional header navbar without changing the legacy hero navigation. */
+  private resolveCustomNavigation(): void {
+    const tenant = this.tenant;
+    const navbar = tenant?.['custom-header-navbar'];
+    const navigation = tenant?.['custom-navigation'];
+
+    this.customNavItems = Array.isArray(navigation)
+      ? navigation
+        .filter(item => this.isValidCustomNavItem(item))
+        .map(item => this.buildCustomNavItem(item))
+      : [];
+    this.customNavbarEnabled = navbar?.active === true && this.customNavItems.length > 0;
+
+    if (!this.customNavbarEnabled || !navbar) {
+      this.customNavbarStyle = {};
+      this.customNavListStyle = {};
+      this.customDropdownStyle = {};
+      return;
+    }
+
+    this.customNavbarStyle = this.buildCustomNavbarStyle(navbar);
+    this.customNavListStyle = {
+      '--custom-nav-align': LandingPageComponent.resolveAlignment(navbar.navigationAlignment),
+      '--custom-nav-gap': LandingPageComponent.validStyle('gap', navbar.navigationButtonSpacing),
+      '--custom-nav-mobile-align': LandingPageComponent.resolveAlignment(
+        navbar.responsive?.navigationAlignment, 'center'
+      ),
+      '--custom-nav-mobile-gap': LandingPageComponent.validStyle(
+        'gap', navbar.responsive?.navigationButtonSpacing
+      ),
+      '--custom-nav-mobile-item-width': LandingPageComponent.validStyle(
+        'width', navbar.responsive?.itemWidth
+      ),
+      '--custom-nav-mobile-item-height': LandingPageComponent.validStyle(
+        'height', navbar.responsive?.itemHeight
+      ),
+      '--custom-nav-mobile-item-padding': LandingPageComponent.validStyle(
+        'padding', navbar.responsive?.itemPadding
+      ),
+    };
+    this.customDropdownStyle = {
+      '--custom-nav-dropdown-width': LandingPageComponent.validStyle('width', navbar.dropdownWidth),
+      'background-color': LandingPageComponent.validStyle('background-color', navbar.dropdownBackgroundColor),
+      gap: LandingPageComponent.validStyle('gap', navbar.dropdownItemSpacing),
+      'border-radius': LandingPageComponent.validStyle('border-radius', navbar.dropdownBorderRadius),
+      '--custom-nav-mobile-dropdown-width': LandingPageComponent.validStyle(
+        'width', navbar.responsive?.dropdownWidth
+      ),
+    };
+  }
+
+  private buildCustomNavbarStyle(navbar: TenantCustomHeaderNavbar): { [key: string]: string } {
+    // Shared branding values take priority. Existing custom-navbar values remain
+    // the fallback so older form configurations continue to render unchanged.
+    const horizontal = this.headerPaddingHorizontal
+      ?? LandingPageComponent.validStyle('padding-left', navbar.paddingHorizontal);
+    const vertical = this.headerPaddingVertical
+      ?? LandingPageComponent.validStyle('padding-top', navbar.paddingVertical);
+    return {
+      '--custom-nav-height': LandingPageComponent.validStyle('height', navbar.height),
+      '--custom-nav-width': LandingPageComponent.validStyle('width', navbar.width),
+      '--custom-nav-max-width': LandingPageComponent.validStyle('max-width', navbar.maxWidth),
+      'background-color': LandingPageComponent.validStyle('background-color', navbar.backgroundColor),
+      '--custom-nav-padding-x': horizontal,
+      '--custom-nav-padding-y': vertical,
+      'border-radius': LandingPageComponent.validStyle('border-radius', navbar.borderRadius),
+      '--custom-nav-mobile-padding-x': LandingPageComponent.validStyle(
+        'padding-left', navbar.responsive?.paddingHorizontal
+      ),
+      '--custom-nav-mobile-padding-y': LandingPageComponent.validStyle(
+        'padding-top', navbar.responsive?.paddingVertical
+      ),
+      '--custom-nav-mobile-height': LandingPageComponent.validStyle(
+        'height', navbar.responsive?.height
+      ),
+      '--custom-nav-mobile-width': LandingPageComponent.validStyle(
+        'width', navbar.responsive?.width
+      ),
+      '--custom-nav-mobile-max-width': LandingPageComponent.validStyle(
+        'max-width', navbar.responsive?.maxWidth
+      ),
+    };
+  }
+
+  private isValidCustomNavItem(item: TenantCustomNavigation): boolean {
+    if (!item || item.active === false || !String(item.label ?? '').trim()) return false;
+    const type = String(item.type ?? '').toLowerCase();
+    if (LandingPageComponent.CUSTOM_NAV_TYPES.indexOf(type) < 0) return false;
+    if (type === 'dropdown') {
+      return Array.isArray(item.children) && item.children.some(child => this.isValidCustomNavItem(child));
+    }
+    if (type === 'scroll') {
+      if (item.sectionId) return !!LandingPageComponent.cleanSectionId(item.sectionId);
+      return !!LandingPageComponent.cleanSectionId(item.url);
+    }
+    if (type === 'internal') return LandingPageComponent.isSafeInternalUrl(item.url);
+    if (type === 'external') return LandingPageComponent.isSafeExternalUrl(item.url);
+    const loginButton = this.tenant?.content?.loginButton;
+    return type === 'login' && !!loginButton?.link;
+  }
+
+  private buildCustomNavItem(item: TenantCustomNavigation): ResolvedCustomNavItem {
+    const children = Array.isArray(item.children)
+      ? item.children.filter(child => this.isValidCustomNavItem(child)).map(child => this.buildCustomNavItem(child))
+      : [];
+    let sectionId = LandingPageComponent.cleanSectionId(item.sectionId);
+    if (!sectionId) sectionId = LandingPageComponent.cleanSectionId(item.url);
+    return {
+      ...item,
+      label: String(item.label).trim(),
+      type: String(item.type).toLowerCase() as any,
+      sectionId,
+      styleMap: LandingPageComponent.buildCustomItemStyle(item.style),
+      children,
+    };
+  }
+
+  private static buildCustomItemStyle(style?: TenantCustomNavigationStyle): { [key: string]: string } {
+    const config = style ?? {};
+    return {
+      'background-color': LandingPageComponent.validStyle('background-color', config.backgroundColor),
+      color: LandingPageComponent.validStyle('color', config.textColor),
+      'font-size': LandingPageComponent.validStyle('font-size', config.fontSize),
+      'font-weight': LandingPageComponent.validStyle('font-weight', config.fontWeight),
+      'border-color': LandingPageComponent.validStyle('border-color', config.borderColor),
+      'border-width': LandingPageComponent.validStyle('border-width', config.borderWidth),
+      'border-radius': LandingPageComponent.validStyle('border-radius', config.borderRadius),
+      width: LandingPageComponent.validStyle('width', config.width),
+      height: LandingPageComponent.validStyle('height', config.height),
+      padding: LandingPageComponent.validStyle('padding', config.padding),
+    };
+  }
+
+  private static validStyle(property: string, value: unknown): string {
+    if ((typeof value !== 'string' && typeof value !== 'number') || String(value).trim() === '') return '';
+    // Form values occasionally include a CSS declaration terminator (for example
+    // `70px;`). Accept it as data, without allowing additional declarations.
+    const normalized = LandingPageComponent.stripCssTerminators(String(value));
+    if (!normalized) return '';
+    const style = document.createElement('div').style;
+    style.setProperty(property, normalized);
+    return style.getPropertyValue(property) ? normalized : '';
+  }
+
+  /** Removes only contiguous trailing CSS terminators in deterministic linear time. */
+  private static stripCssTerminators(value: string): string {
+    const trimmed = value.trim();
+    let end = trimmed.length;
+    while (end > 0 && trimmed[end - 1] === ';') end -= 1;
+    return trimmed.slice(0, end).trim();
+  }
+
+  /**
+   * Gives every custom strip its own widget instance. This is required because
+   * the consumption component keeps request/loading state by strip key and
+   * resolves the See All label from the first strip in its widget data.
+   */
+  private resolveCustomShowcasedCourses(): void {
+    this.customShowcasedCourseStrips = [];
+    const config = this.tenant?.content?.['custom-showcasedCourses'];
+    const widgetData = config?.stripWidgetData;
+    if (!config || config.active !== true || !widgetData || !Array.isArray(widgetData.strips)) return;
+
+    const usedKeys = new Set<string>();
+    const usedSectionIds = new Set<string>();
+    widgetData.strips.forEach(strip => {
+      if (!strip || strip.active !== true) return;
+      const key = String(strip.key ?? '').trim();
+      const sectionId = LandingPageComponent.cleanCustomCourseSectionId(strip.sectionId);
+      const title = String(strip.title ?? '').trim();
+      if (!/^[A-Za-z][A-Za-z0-9_-]*$/.test(key) || !sectionId || !title ||
+        usedKeys.has(key) || usedSectionIds.has(sectionId)) return;
+      usedKeys.add(key);
+      usedSectionIds.add(sectionId);
+
+      const styleData = strip.styleData ?? {};
+      let titleUnderlineWidth = LandingPageComponent.validStyle('width', styleData.titleUnderlineWidth);
+      if (!titleUnderlineWidth) {
+        titleUnderlineWidth = LandingPageComponent.validStyle('width', strip.titleUnderlineWidth);
+      }
+      const resolvedStrip = {
+        ...strip,
+        key,
+        sectionId,
+        title,
+        stripConfig: {
+          ...(strip.stripConfig ?? {}),
+          publicCard: {
+            ...(strip.stripConfig?.publicCard ?? {}),
+            baseUrl: this.baseURl,
+          },
+        },
+      };
+      this.customShowcasedCourseStrips.push({
+        key,
+        sectionId,
+        style: {
+          '--custom-course-strip-height': LandingPageComponent.validStyle('height', styleData.height),
+          '--custom-course-strip-width': LandingPageComponent.validStyle('width', styleData.width),
+          '--custom-course-strip-background': LandingPageComponent.validStyle('background-color', styleData.backgroundColor),
+          '--custom-course-title-color': LandingPageComponent.validStyle('color', styleData.titleColor),
+          '--custom-course-title-size': LandingPageComponent.validStyle('font-size', styleData.titleFontSize),
+          '--custom-course-title-weight': LandingPageComponent.validStyle('font-weight', styleData.titleFontWeight),
+          '--custom-course-title-underline': LandingPageComponent.validStyle('background-color', styleData.titleUnderlineColor),
+          '--custom-course-title-underline-width': titleUnderlineWidth,
+        },
+        widgetData: { ...widgetData, strips: [resolvedStrip] },
+      });
+    });
+  }
+
+  private static cleanCustomCourseSectionId(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    const sectionId = value.trim().replace(/^#/, '');
+    return /^[A-Za-z][A-Za-z0-9_-]*$/.test(sectionId) ? sectionId : '';
+  }
+
+  /** Resolves the optional hero once, keeping template expressions small and predictable. */
+  private resolveCustomHero(): void {
+    this.stopCustomHeroAutoplay();
+    const config = this.tenant?.['custom-hero-section'];
+    this.customHeroEnabled = config?.active === true;
+    if (!this.customHeroEnabled || !config) return;
+
+    const style: any = config.styleData ?? {};
+    const responsive: any = style.responsive ?? {};
+    const overlay: any = style.backgroundOverlay ?? {};
+    const backgroundImage = LandingPageComponent.safeImageUrl(style.backgroundImage);
+    const desktopHeight = this.styleOr('height', style.height, 'auto');
+    const desktopMinHeight = this.styleOr('min-height', style.minHeight, '585px');
+    const mobileHeight = this.styleOr('height', responsive.height, 'auto');
+    const mobileMinHeight = this.styleOr('min-height', responsive.minHeight, 'auto');
+    this.customHeroStyle = {
+      '--custom-hero-width': this.styleOr('width', style.width, '100%'),
+      '--custom-hero-height': desktopHeight,
+      // A concrete height takes priority over a contradictory minHeight. It is
+      // applied as a minimum target so configured content is never clipped.
+      '--custom-hero-effective-min-height': desktopHeight === 'auto' ? desktopMinHeight : desktopHeight,
+      '--custom-hero-padding': this.styleOr('padding', style.padding, '80px 40px 40px 80px'),
+      'background-color': LandingPageComponent.CUSTOM_HERO_DEFAULTS.background,
+      'background-image': backgroundImage ? `url("${backgroundImage.replace(/"/g, '%22')}")` : '',
+      'background-size': this.keywordOr(style.backgroundSize, ['auto', 'cover', 'contain'], 'cover'),
+      'background-position': this.styleOr('background-position', style.backgroundPosition, 'center'),
+      'background-repeat': this.keywordOr(style.backgroundRepeat, ['repeat', 'repeat-x', 'repeat-y', 'no-repeat'], 'no-repeat'),
+      '--custom-hero-content-width': this.styleOr('width', style.contentWidth, '45%'),
+      '--custom-hero-carousel-width': this.styleOr('width', style.carouselWidth, '50%'),
+      '--custom-hero-gap': this.styleOr('gap', style.columnGap, '40px'),
+      '--custom-hero-mobile-width': this.styleOr('width', responsive.width, '100%'),
+      '--custom-hero-mobile-height': mobileHeight,
+      '--custom-hero-mobile-effective-min-height': mobileHeight === 'auto' ? mobileMinHeight : mobileHeight,
+      '--custom-hero-mobile-padding': this.styleOr('padding', responsive.padding, '32px 16px'),
+      '--custom-hero-mobile-content-width': this.styleOr('width', responsive.contentWidth, '100%'),
+      '--custom-hero-mobile-carousel-width': this.styleOr('width', responsive.carouselWidth, '100%'),
+      '--custom-hero-mobile-gap': this.styleOr('gap', responsive.columnGap, '24px'),
+      '--custom-hero-mobile-direction': responsive.layout === 'row' ? 'row' : 'column',
+    };
+    this.customHeroOverlayStyle = overlay.active === false ? { display: 'none' } : {
+      'background-color': this.styleOr('background-color', overlay.backgroundColor,
+        LandingPageComponent.CUSTOM_HERO_DEFAULTS.overlay),
+      opacity: String(this.validNumber(overlay.opacity, 0, 1,
+        LandingPageComponent.CUSTOM_HERO_DEFAULTS.overlayOpacity)),
+    };
+
+    const content = config.content ?? {};
+    this.customHeroContent = {
+      tagline: this.resolveCustomHeroText(content.tagline, LandingPageComponent.CUSTOM_HERO_DEFAULTS.tagline, {
+        fontSize: '28px', textColor: '#F59E0B', fontWeight: 700, lineHeight: '1.3', margin: '0 0 12px 12px',
+      }, { fontSize: '20px', margin: '0 0 12px 0' }),
+      heading: this.resolveCustomHeroText(content.heading, LandingPageComponent.CUSTOM_HERO_DEFAULTS.heading, {
+        fontSize: '80px', textColor: '#FFFFFF', fontWeight: 800, fontStyle: 'italic', lineHeight: '1.05', margin: '0 0 28px 0',
+      }, { fontSize: '40px', lineHeight: '1.15' }),
+      subheading: this.resolveCustomHeroText(content.subheading, LandingPageComponent.CUSTOM_HERO_DEFAULTS.subheading, {
+        fontSize: '30px', textColor: '#FFFFFF', fontWeight: 700, lineHeight: '1.4', margin: '0 0 24px 0',
+      }, { fontSize: '22px' }),
+      description: this.resolveCustomHeroText(content.description, LandingPageComponent.CUSTOM_HERO_DEFAULTS.description, {
+        fontSize: '18px', textColor: '#FFFFFF', fontWeight: 300, lineHeight: '1.6', margin: '0 0 24px 0',
+      }, { fontSize: '16px' }),
+    };
+    this.resolveCustomHeroAccents(content.topAccent, content.bottomAccent);
+    this.resolveCustomHeroCarousel(config);
+    this.resolveCustomHeroMarquee(config);
+  }
+
+  private resolveCustomHeroText(config: TenantCustomHeroText | undefined, fallbackText: string,
+    defaults: any, responsiveDefaults: any): ResolvedCustomHeroText {
+    const desktop: any = config?.style ?? {};
+    const mobile: any = config?.responsive ?? {};
+    const value = (key: string, property: string, fallback: any) => this.styleOr(property, desktop[key], fallback);
+    return {
+      active: config?.active !== false,
+      text: config?.text != null ? String(config.text) : fallbackText,
+      style: {
+        '--custom-hero-font-family': value('fontFamily', 'font-family', defaults.fontFamily ?? 'inherit'),
+        '--custom-hero-font-size': value('fontSize', 'font-size', defaults.fontSize),
+        '--custom-hero-color': value('textColor', 'color', defaults.textColor),
+        '--custom-hero-font-weight': value('fontWeight', 'font-weight', defaults.fontWeight ?? 400),
+        '--custom-hero-font-style': value('fontStyle', 'font-style', defaults.fontStyle ?? 'normal'),
+        '--custom-hero-line-height': value('lineHeight', 'line-height', defaults.lineHeight ?? 'normal'),
+        '--custom-hero-letter-spacing': value('letterSpacing', 'letter-spacing', defaults.letterSpacing ?? '0'),
+        '--custom-hero-text-align': value('textAlign', 'text-align', defaults.textAlign ?? 'left'),
+        '--custom-hero-margin': value('margin', 'margin', defaults.margin ?? '0'),
+        '--custom-hero-mobile-font-size': this.styleOr('font-size', mobile.fontSize, responsiveDefaults.fontSize ?? value('fontSize', 'font-size', defaults.fontSize)),
+        '--custom-hero-mobile-line-height': this.styleOr('line-height', mobile.lineHeight, responsiveDefaults.lineHeight ?? value('lineHeight', 'line-height', defaults.lineHeight ?? 'normal')),
+        '--custom-hero-mobile-margin': this.styleOr('margin', mobile.margin, responsiveDefaults.margin ?? value('margin', 'margin', defaults.margin ?? '0')),
+        '--custom-hero-mobile-letter-spacing': this.styleOr('letter-spacing', mobile.letterSpacing, value('letterSpacing', 'letter-spacing', defaults.letterSpacing ?? '0')),
+        '--custom-hero-mobile-text-align': this.styleOr('text-align', mobile.textAlign, value('textAlign', 'text-align', defaults.textAlign ?? 'left')),
+      },
+    };
+  }
+
+  private resolveCustomHeroAccents(top?: TenantCustomHeroAccent, bottom?: TenantCustomHeroAccent): void {
+    const resolve = (accent: TenantCustomHeroAccent | undefined, fallbackMargin: string) => ({
+      width: this.styleOr('width', accent?.width, '32px'),
+      height: this.styleOr('height', accent?.height, '3px'),
+      'background-color': this.styleOr('background-color', accent?.backgroundColor, '#F59E0B'),
+      margin: this.styleOr('margin', accent?.margin, fallbackMargin),
+    });
+    this.customHeroAccentVisible = { top: top?.active !== false, bottom: bottom?.active !== false };
+    this.customHeroAccentStyles = { top: resolve(top, '0 0 28px 12px'), bottom: resolve(bottom, '0 0 0 12px') };
+  }
+
+  private resolveCustomHeroCarousel(config: TenantCustomHeroSection): void {
+    const slider = config.sliderData ?? {};
+    const style: any = slider.styleData ?? {};
+    const mobile: any = style.responsive ?? {};
+    const rawSlides = slider.active === false || !Array.isArray(slider.sliders) ? [] : slider.sliders;
+    this.customHeroSlides = rawSlides.filter(slide => !!slide && slide?.active !== false).map(slide => {
+      const banners = slide.banners ?? {};
+      const fallback = LandingPageComponent.firstSafeImage([
+        banners.xl, banners.l, banners.m, banners.s, banners.xs, banners.xxl,
+      ]);
+      if (!fallback) return null;
+      return {
+        ...slide,
+        banners: {
+          xs: LandingPageComponent.firstSafeImage([banners.xs, fallback]),
+          s: LandingPageComponent.firstSafeImage([banners.s, fallback]),
+          xl: LandingPageComponent.firstSafeImage([banners.xl, fallback]),
+          xxl: LandingPageComponent.firstSafeImage([banners.xxl, fallback]),
+        },
+      } as ResolvedCustomHeroSlide;
+    }).filter((slide): slide is ResolvedCustomHeroSlide => !!slide);
+    this.customHeroSlideIndex = 0;
+    this.customHeroCarouselStyle = {
+      '--custom-hero-carousel-image-width': this.styleOr('width', style.width, '100%'),
+      '--custom-hero-carousel-height': this.styleOr('height', style.customHeight, '388px'),
+      '--custom-hero-carousel-radius': this.styleOr('border-radius', style.borderRadius, '28px'),
+      '--custom-hero-carousel-margin': [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]
+        .map((part, index) => this.styleOr('margin-' + ['top', 'right', 'bottom', 'left'][index], part, index === 0 ? '20px' : '0px')).join(' '),
+      '--custom-hero-object-fit': this.keywordOr(style.objectFit, ['cover', 'contain', 'fill', 'none', 'scale-down'], 'cover'),
+      '--custom-hero-object-position': this.styleOr('object-position', style.objectPosition, 'center'),
+      '--custom-hero-transition': `${this.validNumber(style.transitionDuration, 0, 60000, 500)}ms`,
+      '--custom-hero-mobile-carousel-width': this.styleOr('width', mobile.width, '100%'),
+      '--custom-hero-mobile-carousel-height': this.styleOr('height', mobile.customHeight, '240px'),
+      '--custom-hero-mobile-radius': this.styleOr('border-radius', mobile.borderRadius, '16px'),
+      '--custom-hero-mobile-carousel-margin': [mobile.marginTop, mobile.marginRight, mobile.marginBottom, mobile.marginLeft]
+        .map((part, index) => this.styleOr('margin-' + ['top', 'right', 'bottom', 'left'][index], part, index === 0 ? '16px' : '0px')).join(' '),
+    };
+    const indicators: any = slider.indicators ?? {};
+    const indicatorMobile: any = indicators.responsive ?? {};
+    this.customHeroIndicatorsVisible = indicators.active !== false && this.customHeroSlides.length > 1;
+    this.customHeroIndicatorStyle = {
+      '--custom-hero-indicators-width': this.styleOr('width', style.width, '100%'),
+      '--custom-hero-indicator-width': this.styleOr('width', indicators.width, '96px'),
+      '--custom-hero-indicator-height': this.styleOr('height', indicators.height, '3px'),
+      '--custom-hero-indicator-gap': this.styleOr('gap', indicators.gap, '16px'),
+      '--custom-hero-indicator-radius': this.styleOr('border-radius', indicators.borderRadius, '0px'),
+      '--custom-hero-indicator-active': this.styleOr('color', indicators.activeColor, '#3454A4'),
+      '--custom-hero-indicator-inactive': this.styleOr('color', indicators.inactiveColor, '#FFFFFF'),
+      '--custom-hero-indicator-margin': this.styleOr('margin-top', indicators.marginTop, '32px'),
+      '--custom-hero-mobile-indicator-width': this.styleOr('width', indicatorMobile.width, '48px'),
+      '--custom-hero-mobile-indicator-height': this.styleOr('height', indicatorMobile.height, '3px'),
+      '--custom-hero-mobile-indicator-gap': this.styleOr('gap', indicatorMobile.gap, '10px'),
+      '--custom-hero-mobile-indicator-margin': this.styleOr('margin-top', indicatorMobile.marginTop, '20px'),
+      '--custom-hero-mobile-indicators-width': this.styleOr('width', mobile.width, '100%'),
+    };
+    this.customHeroAutoplay = style.autoplay !== false && this.customHeroSlides.length > 1;
+    this.customHeroAutoplayInterval = this.validNumber(style.autoplayInterval, 100, 3600000, 5000);
+    this.startCustomHeroAutoplay();
+  }
+
+  private resolveCustomHeroMarquee(config: TenantCustomHeroSection): void {
+    const marquee = config.marquee ?? {};
+    const style: any = marquee.styleData ?? {};
+    const mobile: any = style.responsive ?? {};
+    this.customHeroMarqueeItems = marquee.active === false || !Array.isArray(marquee.items) ? [] : marquee.items
+      .filter(item => item?.active !== false && String(item?.text ?? '').trim())
+      .map(item => String(item.text).trim());
+    this.customHeroMarqueePauseOnHover = style.pauseOnHover !== false;
+    const duration = this.validNumber(style.animationDuration, 1, 3600, 25);
+    const separator = style.separator ?? '•';
+    this.customHeroMarqueeStyle = {
+      '--custom-hero-marquee-width': this.styleOr('width', style.width, '100%'),
+      '--custom-hero-marquee-height': this.styleOr('height', style.height, '54px'),
+      'background-color': this.styleOr('background-color', style.backgroundColor, '#263449'),
+      background: LandingPageComponent.validGradient(style.backgroundGradient),
+      'font-family': this.styleOr('font-family', style.fontFamily, 'inherit'),
+      '--custom-hero-marquee-font-size': this.styleOr('font-size', style.fontSize, '14px'),
+      color: this.styleOr('color', style.textColor, '#FFFFFF'),
+      'font-weight': this.styleOr('font-weight', style.fontWeight, '700'),
+      '--custom-hero-marquee-letter-spacing': this.styleOr('letter-spacing', style.letterSpacing, '3px'),
+      'text-transform': this.keywordOr(style.textTransform, ['none', 'capitalize', 'uppercase', 'lowercase'], 'uppercase'),
+      '--custom-hero-marquee-separator': `"${String(separator).replace(/"/g, '\\"')}"`,
+      '--custom-hero-marquee-spacing': this.styleOr('gap', style.itemSpacing, '12px'),
+      '--custom-hero-marquee-duration': `${duration}s`,
+      '--custom-hero-marquee-direction': style.direction === 'right' ? 'reverse' : 'normal',
+      '--custom-hero-mobile-marquee-width': this.styleOr('width', mobile.width, '100%'),
+      '--custom-hero-mobile-marquee-height': this.styleOr('height', mobile.height, '44px'),
+      '--custom-hero-mobile-marquee-font-size': this.styleOr('font-size', mobile.fontSize, '12px'),
+      '--custom-hero-mobile-marquee-letter-spacing': this.styleOr('letter-spacing', mobile.letterSpacing, '2px'),
+      '--custom-hero-mobile-marquee-spacing': this.styleOr('gap', mobile.itemSpacing, '8px'),
+    };
+  }
+
+  private styleOr(property: string, value: unknown, fallback: any): string {
+    const resolved = LandingPageComponent.validStyle(property, value);
+    if (resolved) return resolved;
+    return LandingPageComponent.validStyle(property, fallback);
+  }
+
+  private keywordOr(value: unknown, allowed: string[], fallback: string): string {
+    const isPrimitive = typeof value === 'string' || typeof value === 'number';
+    const normalized = isPrimitive ? String(value).trim().toLowerCase() : '';
+    return allowed.indexOf(normalized) > -1 ? normalized : fallback;
+  }
+
+  private validNumber(value: unknown, min: number, max: number, fallback: number): number {
+    if (value === '' || value === null || value === undefined) return fallback;
+    const number = Number(value);
+    return Number.isFinite(number) && number >= min && number <= max ? number : fallback;
+  }
+
+  private static safeImageUrl(value: unknown): string {
+    const url = typeof value === 'string' ? value.trim() : '';
+    return /^(?:https?:\/\/|\/|\.\/|\.\.\/|assets\/)/i.test(url) ? url : '';
+  }
+
+  private static firstSafeImage(values: unknown[]): string {
+    for (const value of values) {
+      const safe = LandingPageComponent.safeImageUrl(value);
+      if (safe) return safe;
+    }
+    return '';
+  }
+
+  private static validGradient(value: unknown): string {
+    const gradient = typeof value === 'string' ? value.trim() : '';
+    return /^(?:linear|radial)-gradient\([^;{}]+\)$/i.test(gradient) ? gradient : '';
+  }
+
+  selectCustomHeroSlide(index: number): void {
+    if (index < 0 || index >= this.customHeroSlides.length) return;
+    this.customHeroSlideIndex = index;
+    this.startCustomHeroAutoplay();
+  }
+
+  toggleCustomHeroMarquee(): void {
+    this.customHeroMarqueePaused = !this.customHeroMarqueePaused;
+  }
+
+  private startCustomHeroAutoplay(): void {
+    this.stopCustomHeroAutoplay();
+    if (!this.customHeroAutoplay) return;
+    this.customHeroTimer = setInterval(() => {
+      this.customHeroSlideIndex = (this.customHeroSlideIndex + 1) % this.customHeroSlides.length;
+    }, this.customHeroAutoplayInterval);
+  }
+
+  private stopCustomHeroAutoplay(): void {
+    if (this.customHeroTimer) clearInterval(this.customHeroTimer);
+    this.customHeroTimer = null;
+  }
+
+  private static resolveAlignment(alignment?: string, fallback: string = 'flex-end'): string {
+    return ({ left: 'flex-start', start: 'flex-start', center: 'center', right: 'flex-end', end: 'flex-end' } as any)
+      [alignment ?? ''] ?? fallback;
+  }
+
+  private static cleanSectionId(value?: string): string {
+    return String(value ?? '').trim().replace(/^#/, '');
+  }
+
+  private static isSafeInternalUrl(url?: string): boolean {
+    const value = String(url ?? '').trim();
+    return !!value && !/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value);
+  }
+
+  private static isSafeExternalUrl(url?: string): boolean {
+    try {
+      const parsed = new URL(String(url ?? '').trim());
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch (error) {
+      console.warn('Ignoring invalid external navigation URL:', url, error);
+      return false;
+    }
+  }
+
+  customNavHref(item: ResolvedCustomNavItem): string | null {
+    if (item.type === 'external') return item.url ?? null;
+    if (item.type === 'internal') return item.url ?? null;
+    if (item.type === 'scroll') return `#${item.sectionId}`;
+    if (item.type === 'login') {
+      const link = this.tenant?.content?.loginButton?.link ?? '';
+      return link ? `${this.customPortalURL.replace(/\/$/, '')}/${String(link).replace(/^\//, '')}` : null;
+    }
+    return null;
+  }
+
+  toggleCustomMobileMenu(): void {
+    this.customMobileMenuOpen = !this.customMobileMenuOpen;
+    if (!this.customMobileMenuOpen) this.openDropdown = null;
+  }
+
+  closeCustomMobileMenu(): void {
+    this.customMobileMenuOpen = false;
+    this.openDropdown = null;
+  }
+
+  onCustomNavClick(item: ResolvedCustomNavItem, event: Event): void {
+    if (item.type === 'dropdown') {
+      event.preventDefault();
+      this.openDropdown = this.openDropdown === item ? null : item;
+      return;
+    }
+    this.openDropdown = null;
+    this.customMobileMenuOpen = false;
+    if (item.type === 'scroll') {
+      event.preventDefault();
+      LandingPageComponent.scrollToSection(item.sectionId ?? '');
+    } else if (item.type === 'internal') {
+      event.preventDefault();
+      this.router.navigateByUrl(item.url ?? '').catch(() => undefined);
+    } else if (!this.customNavHref(item)) {
+      event.preventDefault();
+    }
+  }
+
+  onCustomNavKeydown(item: ResolvedCustomNavItem, event: KeyboardEvent): void {
+    // Native buttons already translate Enter/Space into click; ArrowDown is an
+    // additional menu convention and must be handled explicitly.
+    if (item.type === 'dropdown' && event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.openDropdown = item;
+    }
+  }
+
+  @HostListener('document:click', ['$event'])
+  closeDropdownOnOutsideClick(event: Event): void {
+    const target = event.target as Element | null;
+    if (this.openDropdown && target?.closest('.custom-nav-dropdown-wrap') === null) {
+      this.openDropdown = null;
+    }
+    if (this.customMobileMenuOpen && target?.closest('.custom-header-navbar') === null) {
+      this.customMobileMenuOpen = false;
+    }
+  }
+
+  @HostListener('document:keydown.escape')
+  closeDropdownOnEscape(): void {
+    this.closeCustomMobileMenu();
+  }
+
+  @HostListener('window:resize')
+  closeMobileMenuOnDesktop(): void {
+    if (window.innerWidth > 768 && this.customMobileMenuOpen) this.closeCustomMobileMenu();
   }
 
   private copyNavText(item: ResolvedNavItem): void {
@@ -394,6 +1023,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.stopCustomHeroAutoplay();
     if (this.carouselInterval) {
       clearInterval(this.carouselInterval);
     }

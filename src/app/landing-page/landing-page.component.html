@@ -4,21 +4,136 @@
 
 <div *ngIf="!loading && tenant" class="min-h-screen overflow-hidden" [ngClass]="tenant?.theme?.themeName">
   <!-- Header/Navigation -->
-  <header class="landing-page-header bg-white shadow-sm container-balanced">
+  <header class="landing-page-header bg-white shadow-sm container-balanced"
+    [class.custom-header-navbar]="customNavbarEnabled" [class.has-custom-header-width]="headerWidth"
+    [class.has-branding-header-padding-y]="headerPaddingVertical"
+    [style.width]="headerWidth" [style.padding-left]="headerPaddingHorizontal"
+    [style.padding-right]="headerPaddingHorizontal" [style.padding-top]="headerPaddingVertical"
+    [style.padding-bottom]="headerPaddingVertical" [ngStyle]="customNavbarStyle">
     <div class=" mx-auto">
-      <div class="flex justify-between items-center py-4">
+      <div class="landing-page-header-content flex justify-between items-center py-4">
         <div class="landing-page-logo-wrapper flex items-center">
           <!-- <img [src]="tenant.branding.logo" [alt]="tenant.branding.companyName + ' Logo'" class="h-12 w-auto mr-4" />
           <h1 class="text-xl font-bold text-gray-800">{{ tenant.branding.companyName }}</h1> -->
           <img src="{{tenant?.branding?.logo}}" [alt]="tenant.branding.companyName + ' Logo'"
             class="landing-page-logo h-12 w-auto" [style.height]="logoHeight" [style.width]="logoWidth" />
         </div>
+
+        <button *ngIf="customNavbarEnabled" type="button" class="custom-nav-menu-toggle"
+          [attr.aria-expanded]="customMobileMenuOpen" aria-controls="custom-header-navigation"
+          [attr.aria-label]="customMobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'"
+          (click)="toggleCustomMobileMenu()">
+          <mat-icon aria-hidden="true">{{ customMobileMenuOpen ? 'close' : 'menu' }}</mat-icon>
+        </button>
+
+        <nav *ngIf="customNavbarEnabled" id="custom-header-navigation" class="custom-header-nav"
+          [class.is-mobile-open]="customMobileMenuOpen" [ngStyle]="customNavListStyle"
+          aria-label="Primary navigation">
+          <div class="custom-nav-drawer-brand">
+            <img [src]="tenant?.branding?.logo" [alt]="tenant.branding.companyName + ' Logo'"
+              class="custom-nav-drawer-logo" />
+          </div>
+          <ng-container *ngFor="let nav of customNavItems">
+            <div *ngIf="nav.type === 'dropdown'; else customNavLink" class="custom-nav-dropdown-wrap">
+              <button type="button" class="custom-nav-item custom-nav-dropdown-trigger" [ngStyle]="nav.styleMap"
+                [attr.aria-expanded]="openDropdown === nav" aria-haspopup="true"
+                (click)="onCustomNavClick(nav, $event)" (keydown)="onCustomNavKeydown(nav, $event)">
+                <mat-icon *ngIf="nav.icon" class="custom-nav-icon">{{ nav.icon }}</mat-icon>
+                <span>{{ nav.label }}</span>
+                <mat-icon class="custom-nav-chevron" aria-hidden="true">keyboard_arrow_down</mat-icon>
+              </button>
+              <div *ngIf="openDropdown === nav" class="custom-nav-dropdown" [ngStyle]="customDropdownStyle"
+                role="menu">
+                <a *ngFor="let child of nav.children" class="custom-nav-item custom-nav-child"
+                  [ngStyle]="child.styleMap" [href]="customNavHref(child) || null"
+                  [attr.target]="child.type === 'external' && child.newTab !== false ? '_blank' : null"
+                  [attr.rel]="child.type === 'external' && child.newTab !== false ? 'noopener noreferrer' : null"
+                  role="menuitem" (click)="onCustomNavClick(child, $event)">
+                  <mat-icon *ngIf="child.icon" class="custom-nav-icon">{{ child.icon }}</mat-icon>
+                  <span>{{ child.label }}</span>
+                </a>
+              </div>
+            </div>
+            <ng-template #customNavLink>
+              <a class="custom-nav-item" [class.custom-nav-login]="nav.type === 'login'"
+                [ngStyle]="nav.styleMap" [href]="customNavHref(nav) || null"
+                [attr.target]="nav.type === 'external' && nav.newTab !== false ? '_blank' : null"
+                [attr.rel]="nav.type === 'external' && nav.newTab !== false ? 'noopener noreferrer' : null"
+                (click)="onCustomNavClick(nav, $event)">
+                <mat-icon *ngIf="nav.icon" class="custom-nav-icon">{{ nav.icon }}</mat-icon>
+                <span>{{ nav.label }}</span>
+              </a>
+            </ng-template>
+          </ng-container>
+        </nav>
+        <button *ngIf="customNavbarEnabled" type="button" class="custom-nav-backdrop"
+          [class.is-visible]="customMobileMenuOpen" aria-label="Close navigation menu"
+          (click)="closeCustomMobileMenu()"></button>
       </div>
     </div>
   </header>
 
-  <!-- Hero Section with Blue Gradient -->
-  <section id="hero" class="relative blue-gradient text-white pt-5 pb-40">
+  <!-- Optional API-driven hero. The legacy hero below remains the fallback. -->
+  <ng-container *ngIf="customHeroEnabled">
+    <section id="hero" class="custom-hero" [ngStyle]="customHeroStyle">
+      <div class="custom-hero-overlay" [ngStyle]="customHeroOverlayStyle" aria-hidden="true"></div>
+      <div class="custom-hero-layout">
+        <div class="custom-hero-copy">
+          <span *ngIf="customHeroAccentVisible.top" class="custom-hero-accent"
+            [ngStyle]="customHeroAccentStyles.top" aria-hidden="true"></span>
+          <div *ngIf="customHeroContent.tagline.active" class="custom-hero-text custom-hero-tagline"
+            [ngStyle]="customHeroContent.tagline.style">{{ customHeroContent.tagline.text }}</div>
+          <h1 *ngIf="customHeroContent.heading.active" class="custom-hero-text custom-hero-heading"
+            [ngStyle]="customHeroContent.heading.style">{{ customHeroContent.heading.text }}</h1>
+          <h2 *ngIf="customHeroContent.subheading.active" class="custom-hero-text custom-hero-subheading"
+            [ngStyle]="customHeroContent.subheading.style">{{ customHeroContent.subheading.text }}</h2>
+          <p *ngIf="customHeroContent.description.active" class="custom-hero-text custom-hero-description"
+            [ngStyle]="customHeroContent.description.style">{{ customHeroContent.description.text }}</p>
+          <span *ngIf="customHeroAccentVisible.bottom" class="custom-hero-accent"
+            [ngStyle]="customHeroAccentStyles.bottom" aria-hidden="true"></span>
+        </div>
+
+        <div *ngIf="customHeroSlides.length" class="custom-hero-carousel-column">
+          <section class="custom-hero-carousel" [ngStyle]="customHeroCarouselStyle"
+            aria-roledescription="carousel" aria-label="Featured activities">
+            <picture *ngFor="let slide of customHeroSlides; let i = index" class="custom-hero-slide"
+              [class.is-active]="i === customHeroSlideIndex" [attr.aria-hidden]="i !== customHeroSlideIndex">
+              <source media="(min-width: 1600px)" [srcset]="slide.banners.xxl">
+              <source media="(min-width: 1024px)" [srcset]="slide.banners.xl">
+              <source media="(min-width: 640px)" [srcset]="slide.banners.s">
+              <img [src]="slide.banners.xs" [alt]="slide.alt || slide.title || 'Featured activity'"
+                [attr.loading]="i === 0 ? 'eager' : 'lazy'" />
+            </picture>
+          </section>
+          <div *ngIf="customHeroIndicatorsVisible" class="custom-hero-indicators"
+            [ngStyle]="customHeroIndicatorStyle" role="tablist" aria-label="Choose carousel slide">
+            <button *ngFor="let slide of customHeroSlides; let i = index" type="button"
+              class="custom-hero-indicator" [class.is-active]="i === customHeroSlideIndex"
+              [attr.aria-selected]="i === customHeroSlideIndex" [attr.aria-label]="'Show slide ' + (i + 1)"
+              (click)="selectCustomHeroSlide(i)"></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div *ngIf="customHeroMarqueeItems.length" class="custom-hero-marquee"
+      [class.pause-on-hover]="customHeroMarqueePauseOnHover" [ngStyle]="customHeroMarqueeStyle">
+      <div class="custom-hero-marquee-track" [class.is-paused]="customHeroMarqueePaused">
+        <div *ngFor="let copy of [0, 1, 2, 3]" class="custom-hero-marquee-group" [attr.aria-hidden]="copy > 0">
+          <span *ngFor="let item of customHeroMarqueeItems; let last = last" class="custom-hero-marquee-item">
+            {{ item }}<span *ngIf="!last" class="custom-hero-marquee-separator" aria-hidden="true"></span>
+          </span>
+        </div>
+      </div>
+      <button type="button" class="custom-hero-marquee-toggle" [attr.aria-pressed]="customHeroMarqueePaused"
+        (click)="toggleCustomHeroMarquee()">
+        {{ customHeroMarqueePaused ? 'Resume scrolling text' : 'Pause scrolling text' }}
+      </button>
+    </div>
+  </ng-container>
+
+  <!-- Existing Hero Section with Blue Gradient -->
+  <section *ngIf="!customHeroEnabled" id="hero" class="relative blue-gradient text-white pt-5 pb-40">
     <div class="disc1 absolute top-0 left-0 translate-z-0">
       <img src="/assets/images/oval-disc1.svg" alt="Decorative Disc 1" class="w-40 h-40" />
     </div>
@@ -368,9 +483,10 @@
     <div class="divider-thin w-full mt-8"></div>
 
   </section>
-
   <!-- Showcased Courses Section -->
-  <section id="showcasedCourses" class="pb-16 pt-0 bg-white" *ngIf="tenant.content.showcasedCourses">
+  <section id="showcasedCourses" class="pb-16 pt-0 bg-white"
+    [class.custom-hero-following-section]="customHeroEnabled && customHeroMarqueeItems.length"
+    *ngIf="tenant.content.showcasedCourses && tenant.content.showcasedCourses.active !== false">
     <div class="container-balanced mx-auto px-4 sm:px-6 lg:px-8 ">
       <div class="flex items-center justify-center">
         <div class="section-title-accent accent-centered"
@@ -399,6 +515,15 @@
                     >
           </sb-uic-content-strip-with-tabs>
       </div>
+    </div>
+  </section>
+
+  <!-- Optional API-driven strips; the existing showcasedCourses block above is intentionally independent. -->
+  <section *ngFor="let strip of customShowcasedCourseStrips" class="custom-showcased-course-strip"
+    [id]="strip.sectionId" [attr.data-strip-key]="strip.key" [ngStyle]="strip.style">
+    <div class="custom-showcased-course-strip-content container-balanced mx-auto px-4 sm:px-6 lg:px-8">
+      <sb-uic-content-strip-with-tabs [widgetData]="strip.widgetData">
+      </sb-uic-content-strip-with-tabs>
     </div>
   </section>
 

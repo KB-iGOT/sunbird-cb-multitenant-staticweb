@@ -17,6 +17,10 @@ module.exports = {
     '^@sunbird-cb/collection/src/lib/_common/confirm-dialog/confirm-dialog.component$': '<rootDir>/__mocks__/confirm-dialog.component.js',
   },
   coverageReporters: ["clover", "json", "lcov", "text", "text-summary"],
+  // V8 reports coverage against the original TypeScript line numbers. The
+  // default Istanbul instrumentation drifts after Angular transforms, which
+  // makes Sonar mark executed new-code lines as uncovered.
+  coverageProvider: 'v8',
   collectCoverage: true,
   testResultsProcessor: "jest-sonar-reporter",
   setupFiles: ['zone.js', ]

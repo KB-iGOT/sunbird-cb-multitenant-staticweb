@@ -25,11 +25,12 @@
           window["env"]["contentBucket"] = envJson.contentBucket;
           window["env"]["baseUrl"] = envJson.baseUrl;
           window["env"]["portalURL"] = envJson.portalURL;
+          window["env"]["customPortalURL"] = envJson.customPortalURL;
           window["env"]["telmetryUrl"] = envJson.telmetryUrl;
       } catch (error) {
         console.error("Error in fetching env json");
       }
-    })(this);
+    })();
   </script>
   <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">

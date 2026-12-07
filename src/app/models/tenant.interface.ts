@@ -3,6 +3,7 @@ export interface TenantAppConfig {
   contentHost: string;
   baseUrl: string;
   portalURL: string;
+  customPortalURL: string;
   learnerPortalURL: string;
   telmetryUrl: string;
 }
@@ -18,6 +19,12 @@ export interface TenantBranding {
   logo: string;
   favicon: string;
   companyName: string;
+  /** Optional width of the complete landing-page header, for example `80%` or `1200px`. */
+  headerWidth?: string;
+  /** Optional horizontal padding of the complete header, for example `24px`. */
+  headerPaddingHorizontal?: string;
+  /** Optional vertical padding of the complete header, for example `12px`. */
+  headerPaddingVertical?: string;
   height?: string;
   width?: string;
 }
@@ -74,6 +81,150 @@ export interface ResolvedNavItem {
   sectionId: string;
   copyText: string;
   copiedLabel: string;
+}
+
+export type TenantCustomNavigationType = 'scroll' | 'internal' | 'external' | 'dropdown' | 'login';
+
+export interface TenantCustomNavigationStyle {
+  backgroundColor?: string;
+  textColor?: string;
+  fontSize?: string;
+  fontWeight?: string | number;
+  borderColor?: string;
+  borderWidth?: string;
+  borderRadius?: string;
+  width?: string;
+  height?: string;
+  padding?: string;
+}
+
+export interface TenantCustomNavigation {
+  label: string;
+  icon?: string;
+  active?: boolean;
+  type: TenantCustomNavigationType;
+  url?: string;
+  sectionId?: string;
+  newTab?: boolean;
+  style?: TenantCustomNavigationStyle;
+  children?: TenantCustomNavigation[];
+}
+
+export interface TenantCustomHeaderResponsive {
+  height?: string;
+  width?: string;
+  maxWidth?: string;
+  paddingHorizontal?: string;
+  paddingVertical?: string;
+  navigationButtonSpacing?: string;
+  navigationAlignment?: 'left' | 'center' | 'right' | 'start' | 'end';
+  dropdownWidth?: string;
+  itemWidth?: string;
+  itemHeight?: string;
+  itemPadding?: string;
+}
+
+export interface TenantCustomHeaderNavbar {
+  active?: boolean;
+  height?: string;
+  width?: string;
+  maxWidth?: string;
+  backgroundColor?: string;
+  paddingHorizontal?: string;
+  paddingVertical?: string;
+  navigationButtonSpacing?: string;
+  navigationAlignment?: 'left' | 'center' | 'right' | 'start' | 'end';
+  borderRadius?: string;
+  dropdownWidth?: string;
+  dropdownBackgroundColor?: string;
+  dropdownItemSpacing?: string;
+  dropdownBorderRadius?: string;
+  responsive?: TenantCustomHeaderResponsive;
+}
+
+export interface TenantResponsiveBanners {
+  xs?: string;
+  s?: string;
+  xl?: string;
+  xxl?: string;
+  /** Older slider configurations may also provide these two sizes. */
+  m?: string;
+  l?: string;
+}
+
+export interface TenantCustomHeroTextStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  textColor?: string;
+  fontWeight?: string | number;
+  fontStyle?: string;
+  lineHeight?: string | number;
+  letterSpacing?: string;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
+  margin?: string;
+}
+
+export interface TenantCustomHeroText {
+  active?: boolean;
+  text?: string;
+  style?: TenantCustomHeroTextStyle;
+  responsive?: TenantCustomHeroTextStyle;
+}
+
+export interface TenantCustomHeroAccent {
+  active?: boolean;
+  width?: string;
+  height?: string;
+  backgroundColor?: string;
+  margin?: string;
+}
+
+export interface TenantCustomHeroSlide {
+  active?: boolean;
+  banners?: TenantResponsiveBanners;
+  alt?: string;
+  redirectUrl?: string;
+  queryParams?: { [key: string]: string | number | boolean };
+  title?: string;
+}
+
+export interface TenantCustomHeroSection {
+  active?: boolean;
+  styleData?: any;
+  content?: {
+    topAccent?: TenantCustomHeroAccent;
+    tagline?: TenantCustomHeroText;
+    heading?: TenantCustomHeroText;
+    subheading?: TenantCustomHeroText;
+    description?: TenantCustomHeroText;
+    bottomAccent?: TenantCustomHeroAccent;
+  };
+  sliderData?: {
+    active?: boolean;
+    styleData?: any;
+    indicators?: any;
+    sliders?: TenantCustomHeroSlide[];
+  };
+  marquee?: {
+    active?: boolean;
+    styleData?: any;
+    items?: Array<{ active?: boolean; text?: string }>;
+  };
+}
+
+export interface ResolvedCustomHeroText {
+  active: boolean;
+  text: string;
+  style: { [key: string]: string };
+}
+
+export interface ResolvedCustomHeroSlide extends TenantCustomHeroSlide {
+  banners: Required<Pick<TenantResponsiveBanners, 'xs' | 's' | 'xl' | 'xxl'>>;
+}
+
+export interface ResolvedCustomNavItem extends TenantCustomNavigation {
+  styleMap: { [key: string]: string };
+  children: ResolvedCustomNavItem[];
 }
 
 export interface TenantFeature {
@@ -260,7 +411,47 @@ export interface TenantContent {
   internationalTraining?: TenantInternationalTraining;
   partners?: TenantPartners;
   showcasedCourses?: any;
+  /** Optional API-driven course strips rendered independently of showcasedCourses. */
+  'custom-showcasedCourses'?: TenantCustomShowcasedCourses;
   footer?: TenantFooter;
+}
+
+export interface TenantCustomShowcasedCourseStyle {
+  height?: string;
+  width?: string;
+  backgroundColor?: string;
+  titleColor?: string;
+  titleFontSize?: string;
+  titleFontWeight?: string | number;
+  titleUnderlineColor?: string;
+  /** Defaults to the rendered title width; accepts CSS widths such as `48px` or `60%`. */
+  titleUnderlineWidth?: string;
+}
+
+export interface TenantCustomShowcasedCourseStrip {
+  active?: boolean;
+  key: string;
+  sectionId: string;
+  title: string;
+  styleData?: TenantCustomShowcasedCourseStyle;
+  /** Also accepted here for compatibility with flat Form API strip schemas. */
+  titleUnderlineWidth?: string;
+  [key: string]: any;
+}
+
+export interface TenantCustomShowcasedCourses {
+  active?: boolean;
+  stripWidgetData?: {
+    strips?: TenantCustomShowcasedCourseStrip[];
+    [key: string]: any;
+  };
+}
+
+export interface ResolvedCustomShowcasedCourseStrip {
+  key: string;
+  sectionId: string;
+  style: { [key: string]: string };
+  widgetData: { [key: string]: any; strips: TenantCustomShowcasedCourseStrip[] };
 }
 
 export interface TenantContact {
@@ -276,6 +467,11 @@ export interface TenantConfig {
   theme: TenantTheme;
   branding: TenantBranding;
   navigation: TenantNavigation[];
+  /** Optional header-only navigation; the existing hero `navigation` remains independent. */
+  'custom-header-navbar'?: TenantCustomHeaderNavbar;
+  'custom-navigation'?: TenantCustomNavigation[];
+  /** Optional replacement for the legacy hero. It is used only when explicitly active. */
+  'custom-hero-section'?: TenantCustomHeroSection;
   content: TenantContent;
   contact: TenantContact;
   /** Footer block as stored by the form (`content.footer` is also supported). */

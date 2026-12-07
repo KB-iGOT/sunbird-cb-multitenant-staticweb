@@ -19,6 +19,7 @@ export const environment: IEnvironment = {
   contentBucket: getEnvValue('contentBucket', 'assets/public'),
   baseUrl: getEnvValue('baseUrl', ''),
   portalURL: getEnvValue('portalURL', ''),
+  customPortalURL: getEnvValue('customPortalURL', getEnvValue('portalURL', '')),
   learnerPortalURL: getEnvValue('portalURL', ''),
   telmetryUrl: getEnvValue('telmetryUrl', ''),
 }
@@ -29,6 +30,7 @@ interface IEnvironment {
   contentBucket: string
   baseUrl: string,
   portalURL: string
+  customPortalURL: string
   learnerPortalURL: string
   telmetryUrl: string
 }

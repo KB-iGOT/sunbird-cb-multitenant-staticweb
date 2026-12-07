@@ -50,6 +50,8 @@ export class InitService {
       contentHost: appConfig.contentHost || environment.contentHost || '',
       baseUrl: appConfig.baseUrl || environment.baseUrl || '',
       portalURL: appConfig.portalURL || environment.portalURL || '',
+      customPortalURL: [appConfig.customPortalURL, environment.customPortalURL,
+        appConfig.portalURL, environment.portalURL].find(value => Boolean(value)) ?? '',
       learnerPortalURL: appConfig.learnerPortalURL || appConfig.portalURL || environment.learnerPortalURL || '',
       telmetryUrl: appConfig.telmetryUrl || environment.telmetryUrl || '',
     }
