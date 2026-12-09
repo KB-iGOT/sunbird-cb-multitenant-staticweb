@@ -14,12 +14,16 @@ import {
   TenantLoginButton,
   TenantCustomHeaderNavbar,
   TenantCustomHeroAccent,
+  TenantCustomHeroImage,
   TenantCustomHeroSection,
+  TenantCustomHeroStatistic,
   TenantCustomHeroText,
+  TenantCustomFooterSection,
   TenantCustomNavigation,
   TenantCustomNavigationStyle,
   TenantNavigation,
   TenantNavigationType,
+  TenantVolunteerInformationTextStyle,
 } from '../models/tenant.interface';
 import { InitService } from '../services/init.service';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -66,7 +70,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   /** How long the 'Copied!' label replaces the nav label */
   private static readonly COPIED_FEEDBACK_MS = 2000;
   private static readonly CUSTOM_HERO_DEFAULTS = {
-    background: '#475569', overlay: '#000000', overlayOpacity: 0.45,
+    background: '#FFFFFF', overlay: '#000000', overlayOpacity: 0.45,
     tagline: 'Learn & Grow', heading: 'Discover Your\nPotential',
     subheading: 'Turn Your Passion Into Action', description: '',
   };
@@ -84,6 +88,12 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   footer: TenantFooter | null = null;
   /** Inline size for the footer image, empty when the config does not set a height */
   footerImageStyle: { [key: string]: string } = {};
+  customFooterEnabled = false;
+  customFooterStyle: { [key: string]: string } = {};
+  customFooterTextStyle: { [key: string]: string } = {};
+  customFooterLogo = { src: '', alt: '', style: {} as { [key: string]: string } };
+  customFooterLeftText = '';
+  customFooterItems: string[] = [];
   /** Dotted pattern and circle behind the photo gallery, driven by the form configuration */
   galleryDecoration!: ResolvedGalleryDecoration;
   /** Login button colours, empty when the form configuration leaves them to the theme */
@@ -109,10 +119,47 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   customHeroSlides: ResolvedCustomHeroSlide[] = [];
   customHeroSlideIndex = 0;
   customHeroIndicatorsVisible = false;
+  customHeroShape = 'default';
+  customHeroDecorativeImages: { position: string; url: string }[] = [];
+  customHeroRegistration: {
+    visible: boolean;
+    icon: string;
+    iconName: string;
+    iconAlt: string;
+    text: ResolvedCustomHeroText;
+    imageUrl: string;
+    registrationAlt: string;
+    imageStyle: { [key: string]: string };
+    imageAlignment: string;
+    youthImages: Array<{ url: string; alt: string }>;
+    badgeText: string;
+  } = {
+    visible: false, icon: '', iconName: '', iconAlt: '',
+    text: { active: false, text: '', style: {} },
+    imageUrl: '', registrationAlt: '', imageStyle: {}, imageAlignment: 'left', youthImages: [], badgeText: '',
+  };
+  customHeroStatistics: Array<{
+    icon: string;
+    iconName: string;
+    iconAlt: string;
+    title: { text: string; style: { [key: string]: string } };
+    description: { text: string; style: { [key: string]: string } };
+  }> = [];
+  customHeroStatisticsStyle: { [key: string]: string } = {};
   customHeroMarqueeItems: string[] = [];
   customHeroMarqueeStyle: { [key: string]: string } = {};
   customHeroMarqueePaused = false;
   customHeroMarqueePauseOnHover = true;
+  volunteerInformationEnabled = false;
+  volunteerInformationAccentColor = '#2F499F';
+  volunteerInformationHeading = '';
+  volunteerInformationTitle = { highlight: '', text: '', subText: '' };
+  volunteerInformationItems: Array<{ icon: string; title: string; description: string }> = [];
+  volunteerInformationTitleStyle: { [key: string]: string } = {};
+  volunteerInformationDescriptionStyle: { [key: string]: string } = {};
+  volunteerInformationImage = { src: '', style: {} as { [key: string]: string } };
+  volunteerInformationImageFrameStyle: { [key: string]: string } = {};
+  volunteerInformationStyle: { [key: string]: string } = {};
   customShowcasedCourseStrips: ResolvedCustomShowcasedCourseStrip[] = [];
   private customHeroAutoplay = false;
   private customHeroAutoplayInterval = 5000;
@@ -178,10 +225,12 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     this.resolveNavigation();
     this.resolveCustomNavigation();
     this.resolveCustomHero();
+    this.resolveVolunteerInformation();
     this.resolveTitleAccents();
     this.resolveGalleryDecoration();
     this.resolveLoginButton();
     this.resolveFooter();
+    this.resolveCustomFooter();
     this.loading = false;
     if (this.tenant) {
       this.tenantService.applyTheme(this.tenant.theme);
@@ -470,6 +519,8 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       this.customShowcasedCourseStrips.push({
         key,
         sectionId,
+        title,
+        description: LandingPageComponent.safeText(strip.description),
         style: {
           '--custom-course-strip-height': LandingPageComponent.validStyle('height', styleData.height),
           '--custom-course-strip-width': LandingPageComponent.validStyle('width', styleData.width),
@@ -479,6 +530,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
           '--custom-course-title-weight': LandingPageComponent.validStyle('font-weight', styleData.titleFontWeight),
           '--custom-course-title-underline': LandingPageComponent.validStyle('background-color', styleData.titleUnderlineColor),
           '--custom-course-title-underline-width': titleUnderlineWidth,
+          '--custom-course-description-color': LandingPageComponent.validStyle('color', styleData.descriptionTextColor),
         },
         widgetData: { ...widgetData, strips: [resolvedStrip] },
       });
@@ -507,13 +559,14 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     const mobileHeight = this.styleOr('height', responsive.height, 'auto');
     const mobileMinHeight = this.styleOr('min-height', responsive.minHeight, 'auto');
     this.customHeroStyle = {
-      '--custom-hero-width': this.styleOr('width', style.width, '100%'),
+      '--custom-hero-width': this.styleOr('width', style.width, '95%'),
       '--custom-hero-height': desktopHeight,
       // A concrete height takes priority over a contradictory minHeight. It is
       // applied as a minimum target so configured content is never clipped.
       '--custom-hero-effective-min-height': desktopHeight === 'auto' ? desktopMinHeight : desktopHeight,
       '--custom-hero-padding': this.styleOr('padding', style.padding, '80px 40px 40px 80px'),
-      'background-color': LandingPageComponent.CUSTOM_HERO_DEFAULTS.background,
+      'background-color': this.styleOr('background-color', style.backgroundColor,
+        LandingPageComponent.CUSTOM_HERO_DEFAULTS.background),
       'background-image': backgroundImage ? `url("${backgroundImage.replace(/"/g, '%22')}")` : '',
       'background-size': this.keywordOr(style.backgroundSize, ['auto', 'cover', 'contain'], 'cover'),
       'background-position': this.styleOr('background-position', style.backgroundPosition, 'center'),
@@ -521,7 +574,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       '--custom-hero-content-width': this.styleOr('width', style.contentWidth, '45%'),
       '--custom-hero-carousel-width': this.styleOr('width', style.carouselWidth, '50%'),
       '--custom-hero-gap': this.styleOr('gap', style.columnGap, '40px'),
-      '--custom-hero-mobile-width': this.styleOr('width', responsive.width, '100%'),
+      '--custom-hero-mobile-width': this.styleOr('width', responsive.width, '95%'),
       '--custom-hero-mobile-height': mobileHeight,
       '--custom-hero-mobile-effective-min-height': mobileHeight === 'auto' ? mobileMinHeight : mobileHeight,
       '--custom-hero-mobile-padding': this.styleOr('padding', responsive.padding, '32px 16px'),
@@ -553,8 +606,72 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       }, { fontSize: '16px' }),
     };
     this.resolveCustomHeroAccents(content.topAccent, content.bottomAccent);
+    this.resolveCustomHeroRegistration(content.registrationCard);
     this.resolveCustomHeroCarousel(config);
+    this.resolveCustomHeroStatistics(config.statistics);
     this.resolveCustomHeroMarquee(config);
+  }
+
+  /** Resolves the optional vision section once and keeps untrusted API values out of the template. */
+  private resolveVolunteerInformation(): void {
+    const config = this.tenant?.['volunteer-information'];
+    this.volunteerInformationEnabled = config?.enabled === true;
+    this.volunteerInformationAccentColor = '#2F499F';
+    this.volunteerInformationHeading = '';
+    this.volunteerInformationTitle = { highlight: '', text: '', subText: '' };
+    this.volunteerInformationItems = [];
+    this.volunteerInformationTitleStyle = {};
+    this.volunteerInformationDescriptionStyle = {};
+    this.volunteerInformationImage = { src: '', style: {} };
+    this.volunteerInformationImageFrameStyle = {};
+    this.volunteerInformationStyle = {};
+    if (!this.volunteerInformationEnabled || !config) return;
+
+    this.volunteerInformationStyle = {
+      width: this.styleOr('width', config.width, '95%'),
+    };
+
+    this.volunteerInformationAccentColor = this.styleOr('color', config.accentColor, '#2F499F');
+    this.volunteerInformationHeading = LandingPageComponent.safeText(config.heading);
+    this.volunteerInformationTitle = {
+      highlight: LandingPageComponent.safeText(config.title?.highlight),
+      text: LandingPageComponent.safeText(config.title?.text),
+      subText: LandingPageComponent.safeText(config.title?.subText),
+    };
+    this.volunteerInformationTitleStyle = this.resolveVolunteerInformationTextStyle(
+      config.titleStyle, { fontSize: '20px', color: '#262626', fontWeight: '600' }
+    );
+    this.volunteerInformationDescriptionStyle = this.resolveVolunteerInformationTextStyle(
+      config.descriptionStyle, { fontSize: '16px', color: '#4D4D4D', fontWeight: '400' }
+    );
+    this.volunteerInformationItems = Array.isArray(config.items) ? config.items
+      .filter(item => !!item)
+      .map(item => ({
+        icon: LandingPageComponent.safeImageUrl(item.icon),
+        title: LandingPageComponent.safeText(item.title),
+        description: LandingPageComponent.safeText(item.description),
+      }))
+      .filter(item => !!item.icon || !!item.title || !!item.description) : [];
+
+    const volunteerImageWidth = this.styleOr('width', config.image?.width, '572px');
+    this.volunteerInformationImage = {
+      src: LandingPageComponent.safeImageUrl(config.image?.src),
+      style: {
+        width: volunteerImageWidth,
+        height: this.styleOr('height', config.image?.height, '338px'),
+      },
+    };
+    this.volunteerInformationImageFrameStyle = { width: volunteerImageWidth };
+  }
+
+  private resolveVolunteerInformationTextStyle(config: TenantVolunteerInformationTextStyle | undefined,
+    defaults: { fontSize: string; color: string; fontWeight: string }): { [key: string]: string } {
+    return {
+      'font-family': this.styleOr('font-family', config?.fontFamily, 'inherit'),
+      'font-size': this.styleOr('font-size', config?.fontSize, defaults.fontSize),
+      color: this.styleOr('color', config?.color, defaults.color),
+      'font-weight': this.styleOr('font-weight', config?.fontWeight, defaults.fontWeight),
+    };
   }
 
   private resolveCustomHeroText(config: TenantCustomHeroText | undefined, fallbackText: string,
@@ -562,9 +679,10 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     const desktop: any = config?.style ?? {};
     const mobile: any = config?.responsive ?? {};
     const value = (key: string, property: string, fallback: any) => this.styleOr(property, desktop[key], fallback);
+    const text = config?.text != null ? String(config.text).trim() : fallbackText;
     return {
-      active: config?.active !== false,
-      text: config?.text != null ? String(config.text) : fallbackText,
+      active: config?.active !== false && !!text,
+      text,
       style: {
         '--custom-hero-font-family': value('fontFamily', 'font-family', defaults.fontFamily ?? 'inherit'),
         '--custom-hero-font-size': value('fontSize', 'font-size', defaults.fontSize),
@@ -595,6 +713,93 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     this.customHeroAccentStyles = { top: resolve(top, '0 0 28px 12px'), bottom: resolve(bottom, '0 0 0 12px') };
   }
 
+  private resolveCustomHeroRegistration(
+    config: NonNullable<TenantCustomHeroSection['content']>['registrationCard'] | undefined
+  ): void {
+    const image = config?.image;
+    const youthConfig = config?.['youth-register-images'];
+    const configuredYouthImages = LandingPageComponent.youthRegistrationImageValues(youthConfig?.images);
+    const youthImages = youthConfig?.active === false ? [] :
+      configuredYouthImages
+        .map(item => typeof item === 'string'
+          ? { url: LandingPageComponent.safeImageUrl(item), alt: '' }
+          : {
+            url: LandingPageComponent.safeImageUrl(item?.url),
+            alt: LandingPageComponent.safeText(item?.alt),
+          })
+        .filter(item => !!item.url);
+    const imageUrl = youthImages.length || image?.active === false ? '' :
+      LandingPageComponent.safeImageUrl(image?.url);
+    const icon = LandingPageComponent.safeImageUrl(config?.icon);
+    const iconName = LandingPageComponent.safeMaterialIcon(config?.icon);
+    const text = this.resolveCustomHeroText(config?.text, '', {
+      fontSize: '16px', textColor: '#111111', fontWeight: 700, lineHeight: '1.3', margin: '0',
+    }, { fontSize: '14px' });
+
+    this.customHeroRegistration = {
+      visible: config?.active !== false && (!!icon || !!iconName || text.active || !!imageUrl || !!youthImages.length),
+      icon,
+      iconName,
+      iconAlt: typeof config?.iconAlt === 'string' ? config.iconAlt : '',
+      text,
+      imageUrl,
+      registrationAlt: typeof image?.alt === 'string' ? image.alt : '',
+      imageStyle: this.resolveCustomHeroImageStyle(image),
+      imageAlignment: this.keywordOr(image?.alignment, ['left', 'center', 'right'], 'left'),
+      youthImages,
+      badgeText: youthImages.length ? LandingPageComponent.safeText(
+        youthConfig?.text ?? youthConfig?.badgeText
+      ) : '',
+    };
+  }
+
+  /** Supports both the original array contract and Form API's icon-keyed object. */
+  private static youthRegistrationImageValues(value: unknown): Array<string | { url?: string; alt?: string }> {
+    if (Array.isArray(value)) return value;
+    if (!value || typeof value !== 'object') return [];
+    return Object.keys(value)
+      .sort((left, right) => left.localeCompare(right, undefined, { numeric: true }))
+      .map(key => (value as { [key: string]: string | { url?: string; alt?: string } })[key]);
+  }
+
+  private resolveCustomHeroImageStyle(image?: TenantCustomHeroImage): { [key: string]: string } {
+    return {
+      width: this.styleOr('width', image?.width, 'auto'),
+      height: this.styleOr('height', image?.height, 'auto'),
+    };
+  }
+
+  private resolveCustomHeroStatistics(config: TenantCustomHeroSection['statistics']): void {
+    const items = config?.active === false || !Array.isArray(config?.items) ? [] : (config?.items ?? []);
+    this.customHeroStatistics = items
+      .filter((item): item is TenantCustomHeroStatistic => !!item && item.active !== false)
+      .map(item => ({
+        icon: LandingPageComponent.safeImageUrl(item.icon),
+        iconName: LandingPageComponent.safeMaterialIcon(item.icon),
+        iconAlt: typeof item.iconAlt === 'string' ? item.iconAlt : '',
+        title: this.resolveCustomHeroStatisticText(item.title, true),
+        description: this.resolveCustomHeroStatisticText(item.description, false),
+      }))
+      .filter(item => !!item.icon || !!item.iconName || !!item.title.text || !!item.description.text);
+    this.customHeroStatisticsStyle = {
+      '--custom-hero-stat-background': this.styleOr('background-color', config?.backgroundColor, '#FFF3E8'),
+    };
+  }
+
+  private resolveCustomHeroStatisticText(config: TenantCustomHeroStatistic['title'], title: boolean):
+    { text: string; style: { [key: string]: string } } {
+    const style = config?.style ?? {};
+    return {
+      text: config?.text != null ? String(config.text).trim() : '',
+      style: {
+        '--custom-hero-stat-font-size': this.styleOr('font-size', style.fontSize, title ? '26px' : '16px'),
+        '--custom-hero-stat-color': this.styleOr('color', style.textColor, title ? '#111111' : '#17143D'),
+        '--custom-hero-stat-align': this.keywordOr(style.textAlignment, ['left', 'center', 'right'], 'left'),
+        '--custom-hero-stat-weight': this.styleOr('font-weight', style.fontWeight, title ? '700' : '400'),
+      },
+    };
+  }
+
   private resolveCustomHeroCarousel(config: TenantCustomHeroSection): void {
     const slider = config.sliderData ?? {};
     const style: any = slider.styleData ?? {};
@@ -617,9 +822,17 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       } as ResolvedCustomHeroSlide;
     }).filter((slide): slide is ResolvedCustomHeroSlide => !!slide);
     this.customHeroSlideIndex = 0;
+    this.customHeroShape = this.keywordOr(style.shape,
+      ['default', 'rounded', 'square', 'oval', 'custom'], 'custom');
+    const decorative = slider.decorativeImages ?? {};
+    this.customHeroDecorativeImages = [
+      { position: 'upper-left', url: LandingPageComponent.safeImageUrl(decorative.upperLeft) },
+      { position: 'upper-right', url: LandingPageComponent.safeImageUrl(decorative.upperRight) },
+      { position: 'lower-right', url: LandingPageComponent.safeImageUrl(decorative.lowerRight) },
+    ].filter(item => !!item.url);
     this.customHeroCarouselStyle = {
       '--custom-hero-carousel-image-width': this.styleOr('width', style.width, '100%'),
-      '--custom-hero-carousel-height': this.styleOr('height', style.customHeight, '388px'),
+      '--custom-hero-carousel-height': this.styleOr('height', style.customHeight, '510px'),
       '--custom-hero-carousel-radius': this.styleOr('border-radius', style.borderRadius, '28px'),
       '--custom-hero-carousel-margin': [style.marginTop, style.marginRight, style.marginBottom, style.marginLeft]
         .map((part, index) => this.styleOr('margin-' + ['top', 'right', 'bottom', 'left'][index], part, index === 0 ? '20px' : '0px')).join(' '),
@@ -627,7 +840,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       '--custom-hero-object-position': this.styleOr('object-position', style.objectPosition, 'center'),
       '--custom-hero-transition': `${this.validNumber(style.transitionDuration, 0, 60000, 500)}ms`,
       '--custom-hero-mobile-carousel-width': this.styleOr('width', mobile.width, '100%'),
-      '--custom-hero-mobile-carousel-height': this.styleOr('height', mobile.customHeight, '240px'),
+      '--custom-hero-mobile-carousel-height': this.styleOr('height', mobile.customHeight, '360px'),
       '--custom-hero-mobile-radius': this.styleOr('border-radius', mobile.borderRadius, '16px'),
       '--custom-hero-mobile-carousel-margin': [mobile.marginTop, mobile.marginRight, mobile.marginBottom, mobile.marginLeft]
         .map((part, index) => this.styleOr('margin-' + ['top', 'right', 'bottom', 'left'][index], part, index === 0 ? '16px' : '0px')).join(' '),
@@ -640,6 +853,7 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       '--custom-hero-indicator-width': this.styleOr('width', indicators.width, '96px'),
       '--custom-hero-indicator-height': this.styleOr('height', indicators.height, '3px'),
       '--custom-hero-indicator-gap': this.styleOr('gap', indicators.gap, '16px'),
+      '--custom-hero-indicator-justify': this.resolveFlexAlignment(indicators.alignment),
       '--custom-hero-indicator-radius': this.styleOr('border-radius', indicators.borderRadius, '0px'),
       '--custom-hero-indicator-active': this.styleOr('color', indicators.activeColor, '#3454A4'),
       '--custom-hero-indicator-inactive': this.styleOr('color', indicators.inactiveColor, '#FFFFFF'),
@@ -647,6 +861,9 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       '--custom-hero-mobile-indicator-width': this.styleOr('width', indicatorMobile.width, '48px'),
       '--custom-hero-mobile-indicator-height': this.styleOr('height', indicatorMobile.height, '3px'),
       '--custom-hero-mobile-indicator-gap': this.styleOr('gap', indicatorMobile.gap, '10px'),
+      '--custom-hero-mobile-indicator-justify': this.resolveFlexAlignment(
+        indicatorMobile.alignment ?? indicators.alignment
+      ),
       '--custom-hero-mobile-indicator-margin': this.styleOr('margin-top', indicatorMobile.marginTop, '20px'),
       '--custom-hero-mobile-indicators-width': this.styleOr('width', mobile.width, '100%'),
     };
@@ -669,8 +886,10 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
       '--custom-hero-marquee-width': this.styleOr('width', style.width, '100%'),
       '--custom-hero-marquee-height': this.styleOr('height', style.height, '54px'),
       'background-color': this.styleOr('background-color', style.backgroundColor, '#263449'),
-      background: LandingPageComponent.validGradient(style.backgroundGradient),
-      'font-family': this.styleOr('font-family', style.fontFamily, 'inherit'),
+      // A background image composes with the colour fallback. Using the
+      // `background` shorthand here allowed either declaration to reset the other.
+      'background-image': LandingPageComponent.validGradient(style.backgroundGradient),
+      'font-family': this.styleOr('font-family', style.fontFamily, "'Poppins', sans-serif"),
       '--custom-hero-marquee-font-size': this.styleOr('font-size', style.fontSize, '14px'),
       color: this.styleOr('color', style.textColor, '#FFFFFF'),
       'font-weight': this.styleOr('font-weight', style.fontWeight, '700'),
@@ -700,6 +919,13 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     return allowed.indexOf(normalized) > -1 ? normalized : fallback;
   }
 
+  private resolveFlexAlignment(value: unknown): string {
+    const alignment = this.keywordOr(value, ['left', 'center', 'right'], 'center');
+    if (alignment === 'left') return 'flex-start';
+    if (alignment === 'right') return 'flex-end';
+    return 'center';
+  }
+
   private validNumber(value: unknown, min: number, max: number, fallback: number): number {
     if (value === '' || value === null || value === undefined) return fallback;
     const number = Number(value);
@@ -709,6 +935,15 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
   private static safeImageUrl(value: unknown): string {
     const url = typeof value === 'string' ? value.trim() : '';
     return /^(?:https?:\/\/|\/|\.\/|\.\.\/|assets\/)/i.test(url) ? url : '';
+  }
+
+  private static safeText(value: unknown): string {
+    return typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+  }
+
+  private static safeMaterialIcon(value: unknown): string {
+    const icon = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    return /^[a-z][a-z0-9_]{1,49}$/.test(icon) ? icon : '';
   }
 
   private static firstSafeImage(values: unknown[]): string {
@@ -728,6 +963,22 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     if (index < 0 || index >= this.customHeroSlides.length) return;
     this.customHeroSlideIndex = index;
     this.startCustomHeroAutoplay();
+  }
+
+  onCustomHeroImageError(event: Event): void {
+    const image = event.target as HTMLImageElement | null;
+    if (!image) return;
+    if (image.classList.contains('volunteer-information__image')) {
+      // Remove the complete figure so the grid switches to its centered,
+      // single-column state instead of retaining an empty image block.
+      this.volunteerInformationImage = { src: '', style: {} };
+      this.volunteerInformationImageFrameStyle = {};
+      return;
+    }
+    image.hidden = true;
+    if (image.parentElement?.classList.contains('custom-hero-decoration')) {
+      image.parentElement.hidden = true;
+    }
   }
 
   toggleCustomHeroMarquee(): void {
@@ -990,6 +1241,37 @@ export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
     const footer: TenantFooter = tenant.footer || content.footer || {};
     this.footer = footer.active !== false && footer.image ? footer : null;
     this.footerImageStyle = this.footer ? LandingPageComponent.buildFooterImageStyle(footer) : {};
+  }
+
+  /** Resolves the independent information footer without changing the legacy image footer. */
+  private resolveCustomFooter(): void {
+    const config: TenantCustomFooterSection | undefined = this.tenant?.['custom-footer-section'];
+    this.customFooterEnabled = config?.enabled === true;
+    this.customFooterStyle = {};
+    this.customFooterTextStyle = {};
+    this.customFooterLogo = { src: '', alt: '', style: {} };
+    this.customFooterLeftText = '';
+    this.customFooterItems = [];
+    if (!this.customFooterEnabled || !config) return;
+
+    this.customFooterStyle = {
+      'background-color': this.styleOr('background-color', config.backgroundColor, '#19006B'),
+    };
+    this.customFooterTextStyle = {
+      'font-size': this.styleOr('font-size', config.fontSize, '14px'),
+    };
+    this.customFooterLogo = {
+      src: LandingPageComponent.safeImageUrl(config.logo?.src),
+      alt: LandingPageComponent.safeText(config.logo?.alt),
+      style: {
+        width: this.styleOr('width', config.logo?.width, '26px'),
+        height: this.styleOr('height', config.logo?.height, '14px'),
+      },
+    };
+    this.customFooterLeftText = LandingPageComponent.safeText(config.leftText);
+    this.customFooterItems = Array.isArray(config.items) ? config.items
+      .map(item => LandingPageComponent.safeText(item))
+      .filter(item => !!item) : [];
   }
 
   /**

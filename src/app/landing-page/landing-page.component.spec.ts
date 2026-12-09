@@ -813,6 +813,15 @@ describe('LandingPageComponent statistics', () => {
       expect(overlay.style.display).toBe('none');
     });
 
+    it('preserves intermediate custom-hero font weights from the API', () => {
+      const config = heroConfig();
+      (config.content.heading.style as any).fontWeight = 550;
+      const element = renderHero(config);
+
+      expect((element.querySelector('.custom-hero-heading') as HTMLElement)
+        .style.getPropertyValue('--custom-hero-font-weight')).toBe('550');
+    });
+
     it('gives configured height priority over a larger minHeight without clipping content', () => {
       const config = heroConfig();
       Object.assign(config.styleData, {
@@ -833,7 +842,10 @@ describe('LandingPageComponent statistics', () => {
 
       const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
       expect(stylesheet).toMatch(/\.custom-hero\s*{[\s\S]*?height:\s*auto;[\s\S]*?min-height:\s*var\(--custom-hero-effective-min-height, 585px\);/);
-      expect(stylesheet).toMatch(/@media \(max-width: 1023\.98px\)\s*{[\s\S]*?\.custom-hero\s*{[\s\S]*?width:\s*var\(--custom-hero-mobile-width, 100%\);/);
+      expect(stylesheet).toMatch(/@media \(max-width: 1023\.98px\)\s*{[\s\S]*?\.custom-hero\s*{[\s\S]*?width:\s*var\(--custom-hero-mobile-width, 95%\);/);
+      expect(stylesheet).toMatch(/@media \(max-width: 770px\)\s*{[\s\S]*?\.custom-hero\s*{[\s\S]*?width:\s*100%;[\s\S]*?max-width:\s*100%;/);
+      expect(stylesheet).toMatch(/@media \(max-width: 770px\)[\s\S]*?\.custom-hero-layout\s*{[\s\S]*?flex-direction:\s*column;[\s\S]*?align-items:\s*center;/);
+      expect(stylesheet).toMatch(/@media \(max-width: 770px\)[\s\S]*?\.custom-hero-copy,[\s\S]*?\.custom-hero-carousel-column\s*{[\s\S]*?flex:\s*0 0 100%;[\s\S]*?width:\s*100%;/);
     });
 
     it('selects responsive sources, fills missing banner sizes, and navigates with indicators', () => {
@@ -871,6 +883,7 @@ describe('LandingPageComponent statistics', () => {
 
       const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
       expect(stylesheet).toMatch(/\.custom-hero\s*{[\s\S]*?margin-right:\s*auto;[\s\S]*?margin-left:\s*auto;/);
+      expect(stylesheet).toMatch(/\.custom-hero\.has-registration-card\s*{[\s\S]*?\.custom-hero-layout\s*{[\s\S]*?max-width:\s*100%;/);
       expect(stylesheet).toMatch(/\.custom-hero-carousel-column\s*{[\s\S]*?align-items:\s*center;/);
       expect(stylesheet).toMatch(/\.custom-hero-marquee\s*{[\s\S]*?margin-right:\s*auto;[\s\S]*?margin-left:\s*auto;/);
     });
@@ -1000,7 +1013,8 @@ describe('LandingPageComponent statistics', () => {
       expect(component.customHeroAccentStyles.top.width).toBe('40px');
       expect(component.customHeroMarqueeItems).toEqual(['Safe item']);
       expect(component.customHeroMarqueeStyle['--custom-hero-marquee-direction']).toBe('reverse');
-      expect(component.customHeroMarqueeStyle.background).toBe('linear-gradient(red, blue)');
+      expect(component.customHeroMarqueeStyle['background-image']).toBe('linear-gradient(red, blue)');
+      expect(component.customHeroMarqueeStyle['background-color']).toBe('#263449');
     });
 
     it('keeps optional hero collections disabled when their API flags are false', () => {
@@ -1026,6 +1040,548 @@ describe('LandingPageComponent statistics', () => {
       expect(component.customHeroStyle['--custom-hero-effective-min-height']).toBe('420px');
       expect(component.customHeroStyle['--custom-hero-mobile-effective-min-height']).toBe('300px');
       expect(component.customHeroStyle['--custom-hero-mobile-direction']).toBe('column');
+    });
+
+    it('uses the marquee colour when no valid gradient exists and composes both when it does', () => {
+      renderHero({
+        active: true,
+        marquee: {
+          active: true,
+          styleData: { backgroundColor: '#ee642f', backgroundGradient: 'not-a-gradient' },
+          items: [{ text: 'Fallback' }],
+        },
+      } as any);
+      expect(fixture.componentInstance.customHeroMarqueeStyle['background-color']).toBe('#ee642f');
+      expect(fixture.componentInstance.customHeroMarqueeStyle['background-image']).toBe('');
+
+      fixture.destroy();
+      renderHero({
+        active: true,
+        marquee: {
+          active: true,
+          styleData: {
+            backgroundColor: '#ee642f',
+            backgroundGradient: 'linear-gradient(90deg, #ee642f 0%, #ffd9c8 100%)',
+          },
+          items: [{ text: 'Gradient' }],
+        },
+      } as any);
+      expect(fixture.componentInstance.customHeroMarqueeStyle['background-image'])
+        .toBe('linear-gradient(90deg, #ee642f 0%, #ffd9c8 100%)');
+    });
+
+    it('renders the enhanced registration, shaped carousel, decorations and statistics from the API', () => {
+      const config = heroConfig();
+      Object.assign(config.styleData, { backgroundColor: '#ffffff' });
+      Object.assign(config.content, {
+        registrationCard: {
+          active: true,
+          icon: 'bar_chart',
+          iconAlt: 'Registration',
+          text: { text: '3 Crore+ Youth Registered', style: { fontSize: '18px' } },
+          image: {
+            url: '/registered-youth.png', alt: 'Registered youth', width: '180px', height: '52px', alignment: 'right',
+          },
+        },
+      });
+      Object.assign(config.sliderData.styleData, { shape: 'custom' });
+      Object.assign(config.sliderData.indicators, {
+        alignment: 'left', responsive: { alignment: 'right' },
+      });
+      Object.assign(config.sliderData, {
+        decorativeImages: {
+          upperLeft: '/upper-left.jpg', upperRight: 'javascript:bad', lowerRight: '/lower-right.jpg',
+        },
+      });
+      (config as any).statistics = {
+        active: true,
+        backgroundColor: '#fff3e8',
+        items: [
+          {
+            icon: 'groups', iconAlt: 'Youth',
+            title: { text: '3 Crore+', style: { fontSize: '28px', textColor: '#111111', textAlignment: 'center', fontWeight: 800 } },
+            description: { text: 'Youth on MY Bharat', style: { fontSize: '16px', textColor: '#17143d', textAlignment: 'left', fontWeight: 400 } },
+          },
+          { active: false, title: { text: 'Hidden statistic' } },
+          { icon: 'javascript:bad', title: { text: '  ' }, description: { text: '' } },
+        ],
+      };
+
+      const element = renderHero(config);
+      const hero = element.querySelector('.custom-hero') as HTMLElement;
+      const image = element.querySelector('.custom-hero-configurable-image') as HTMLImageElement;
+      const statistic = element.querySelector('.custom-hero-stat-card') as HTMLElement;
+      const statisticTitle = statistic.querySelector('.custom-hero-stat-title') as HTMLElement;
+
+      expect(hero.style.backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(hero.classList).toContain('has-registration-card');
+      expect(element.querySelector('.custom-hero-registration-text')?.textContent).toContain('3 Crore+ Youth Registered');
+      expect(image.getAttribute('src')).toBe('/registered-youth.png');
+      expect(image.style.width).toBe('180px');
+      expect(image.style.height).toBe('52px');
+      expect(image.classList).toContain('align-right');
+      expect(element.querySelectorAll('.custom-hero-material-icon')).toHaveLength(2);
+      expect(element.querySelector('.custom-hero-carousel')?.classList).toContain('shape-custom');
+      expect(element.querySelector('.custom-hero-carousel-frame')?.classList).toContain('shape-custom-frame');
+      expect(element.querySelector('.custom-hero-carousel-column')?.classList).toContain('has-custom-shape');
+      expect(fixture.componentInstance.customHeroIndicatorStyle['--custom-hero-indicator-justify'])
+        .toBe('flex-start');
+      expect(fixture.componentInstance.customHeroIndicatorStyle['--custom-hero-mobile-indicator-justify'])
+        .toBe('flex-end');
+      expect(element.querySelectorAll('.custom-hero-decoration')).toHaveLength(2);
+      expect(element.querySelectorAll('.custom-hero-stat-card')).toHaveLength(1);
+      expect(statisticTitle.style.getPropertyValue('--custom-hero-stat-font-size')).toBe('28px');
+      expect(statisticTitle.style.getPropertyValue('--custom-hero-stat-align')).toBe('center');
+      expect((element.querySelector('.custom-hero-statistics') as HTMLElement)
+        .style.getPropertyValue('--custom-hero-stat-background')).toBe('#fff3e8');
+
+      image.dispatchEvent(new Event('error'));
+      expect(image.hidden).toBe(true);
+
+      const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
+      expect(stylesheet).toMatch(/\.custom-hero-carousel\.shape-custom\s*{[\s\S]*?height:\s*var\(--custom-hero-carousel-height, 510px\);/);
+      expect(stylesheet).toMatch(/\.custom-hero-carousel-frame\.shape-custom-frame[\s\S]*?calc\(var\(--custom-hero-carousel-height, 510px\) \* 0\.86\)/);
+      expect(stylesheet).toMatch(/\.custom-hero-carousel\.shape-custom\s*{[\s\S]*?clip-path:\s*inset\(0 round 49% 49% 50% 50% \/ 20% 20% 35% 35%\)/);
+      expect(stylesheet).toMatch(/\.custom-hero-carousel-column\.has-custom-shape\s*{[\s\S]*?\.custom-hero-decoration\.upper-left[\s\S]*?left:\s*-46px;/);
+      expect(stylesheet).toMatch(/\.custom-hero-indicator\.is-active\s*{[\s\S]*?width:\s*var\(--custom-hero-indicator-height, 8px\);/);
+      expect(stylesheet).toMatch(/@media \(max-width: 639\.98px\)\s*{[\s\S]*?\.custom-hero-carousel\.shape-custom\s*{[\s\S]*?100vw - 32px/);
+      expect(stylesheet).toMatch(/\.custom-hero-marquee\.is-enhanced-hero-marquee\s*{[\s\S]*?justify-content:\s*flex-start;/);
+    });
+
+    it('hides empty enhanced branches and safely falls back for invalid values', () => {
+      const config = heroConfig();
+      Object.assign(config.styleData, { backgroundColor: 'invalid' });
+      Object.assign(config.content, {
+        registrationCard: {
+          active: true,
+          icon: 'javascript:bad',
+          text: { text: '' },
+          image: { url: 'javascript:bad', width: 'invalid', height: 'invalid', alignment: 'sideways' },
+        },
+      });
+      Object.assign(config.sliderData.styleData, { shape: 'triangle' });
+      (config as any).statistics = { active: false, items: [{ title: { text: 'Hidden' } }] };
+
+      const element = renderHero(config);
+      const hero = element.querySelector('.custom-hero') as HTMLElement;
+
+      expect(hero.style.backgroundColor).toBe('rgb(255, 255, 255)');
+      expect(hero.classList).not.toContain('has-registration-card');
+      expect(element.querySelector('.custom-hero-registration-card')).toBeNull();
+      expect(element.querySelector('.custom-hero-carousel')?.classList).toContain('shape-custom');
+      expect(element.querySelector('.custom-hero-decoration')).toBeNull();
+      expect(element.querySelector('.custom-hero-statistics')).toBeNull();
+    });
+
+    it('renders dynamic youth images and badge instead of the legacy registration image', () => {
+      const config = heroConfig();
+      Object.assign(config.content, {
+        registrationCard: {
+          active: true,
+          text: { text: '3 Crore+ Youth Registered' },
+          image: { url: '/legacy-registration.png' },
+          'youth-register-images': {
+            images: ['/youth-1.jpg', { url: '/youth-2.jpg', alt: 'Youth two' }, 'javascript:bad'],
+            badgeText: '3+',
+          },
+        },
+      });
+
+      const element = renderHero(config);
+      const images = element.querySelectorAll('.custom-hero-youth-image') as NodeListOf<HTMLImageElement>;
+
+      expect(images).toHaveLength(2);
+      expect(images[0].getAttribute('src')).toBe('/youth-1.jpg');
+      expect(images[1].getAttribute('alt')).toBe('Youth two');
+      expect(element.querySelector('.custom-hero-youth-badge')?.textContent).toContain('3+');
+      expect(element.querySelector('.custom-hero-configurable-image')).toBeNull();
+    });
+
+    it('supports Form API icon-keyed youth images and uses text for the final badge', () => {
+      const config = heroConfig();
+      Object.assign(config.content, {
+        registrationCard: {
+          active: true,
+          text: { text: '3 Crore+ Youth Registered' },
+          image: { active: true, alt: 'Legacy registration image' },
+          'youth-register-images': {
+            text: '3+',
+            images: {
+              icon3: '/youth-3.jpg',
+              icon1: '/youth-1.jpg',
+              icon4: '/youth-4.jpg',
+              icon2: '/youth-2.jpg',
+            },
+          },
+        },
+      });
+
+      const element = renderHero(config);
+      const images = element.querySelectorAll('.custom-hero-youth-image') as NodeListOf<HTMLImageElement>;
+      expect(images).toHaveLength(4);
+      expect(Array.from(images).map(image => image.getAttribute('src')))
+        .toEqual(['/youth-1.jpg', '/youth-2.jpg', '/youth-3.jpg', '/youth-4.jpg']);
+      expect(element.querySelector('.custom-hero-youth-badge')?.textContent?.trim()).toBe('3+');
+      expect(element.querySelector('.custom-hero-configurable-image')).toBeNull();
+    });
+
+    it('hides an empty youth badge and falls back to the legacy image for empty youth images', () => {
+      const config = heroConfig();
+      Object.assign(config.content, {
+        registrationCard: {
+          active: true,
+          image: { url: '/legacy-registration.png' },
+          'youth-register-images': { images: ['', 'javascript:bad'], badgeText: '' },
+        },
+      });
+
+      const element = renderHero(config);
+      expect(element.querySelector('.custom-hero-youth-image')).toBeNull();
+      expect(element.querySelector('.custom-hero-youth-badge')).toBeNull();
+      expect((element.querySelector('.custom-hero-configurable-image') as HTMLImageElement).src)
+        .toContain('/legacy-registration.png');
+    });
+  });
+
+  describe('API-driven volunteer information section', () => {
+    const volunteerInformation = (overrides: Record<string, any> = {}) => ({
+      enabled: true,
+      accentColor: '#2F499F',
+      heading: 'OUR VISION & STRATEGY',
+      title: {
+        highlight: 'Empowering Youth.',
+        text: 'Building Leaders.',
+        subText: "Shaping India's Future!",
+      },
+      titleStyle: {
+        fontFamily: 'Arial', fontSize: '21px', color: '#123456', fontWeight: 650,
+      },
+      descriptionStyle: {
+        fontFamily: 'Georgia', fontSize: '15px', color: '#654321', fontWeight: 400,
+      },
+      items: [
+        { icon: '/assets/youth.svg', title: 'Youth Empowerment', description: 'Develop essential skills.' },
+        { icon: '/assets/learning.svg', title: 'Experiential Learning', description: 'Learn through action.' },
+        { icon: '/assets/leader.svg', title: 'Leadership', description: 'Build a stronger nation.' },
+      ],
+      image: { src: '/assets/volunteers.jpg', height: '338px', width: '572px' },
+      ...overrides,
+    });
+
+    const renderVolunteerInformation = (section?: any): HTMLElement => {
+      const config = tenant();
+      if (section !== undefined) (config as any)['volunteer-information'] = section;
+      initService.configDetails = config;
+      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('renders only when the section is explicitly enabled', () => {
+      let element = renderVolunteerInformation(volunteerInformation());
+      expect(element.querySelector('#volunteer-information')).not.toBeNull();
+      fixture.destroy();
+
+      element = renderVolunteerInformation(volunteerInformation({ enabled: false }));
+      expect(element.querySelector('#volunteer-information')).toBeNull();
+    });
+
+    it('centers the Vision section at its configured width with a 95% default', () => {
+      let element = renderVolunteerInformation(volunteerInformation());
+      expect((element.querySelector('#volunteer-information') as HTMLElement).style.width).toBe('95%');
+
+      fixture.destroy();
+      element = renderVolunteerInformation(volunteerInformation({ width: '92%' }));
+      expect((element.querySelector('#volunteer-information') as HTMLElement).style.width).toBe('92%');
+    });
+
+    it.each([undefined, null])('does not render for missing or null configuration', section => {
+      const element = renderVolunteerInformation(section);
+      expect(element.querySelector('#volunteer-information')).toBeNull();
+    });
+
+    it('renders every configured item and separators only between items', () => {
+      const element = renderVolunteerInformation(volunteerInformation());
+
+      expect(element.querySelectorAll('.volunteer-information__item')).toHaveLength(3);
+      expect(element.querySelectorAll('.volunteer-information__separator')).toHaveLength(2);
+      expect(element.querySelectorAll('.volunteer-information__icon')).toHaveLength(3);
+      expect(element.querySelector('.volunteer-information__heading')?.textContent)
+        .toContain('Empowering Youth.');
+      expect(element.querySelector('.volunteer-information__heading')?.textContent)
+        .toContain("Shaping India's Future!");
+    });
+
+    it('uses one validated API color for highlighted text and both rule types', () => {
+      const element = renderVolunteerInformation(volunteerInformation({ accentColor: '#123456' }));
+      const heading = element.querySelector('.volunteer-information__heading') as HTMLElement;
+      const highlight = element.querySelector('.volunteer-information__highlight') as HTMLElement;
+      const separators = Array.from(
+        element.querySelectorAll('.volunteer-information__separator')
+      ) as HTMLElement[];
+      const expectedColors = ['#123456', 'rgb(18, 52, 86)'];
+
+      expect(fixture.componentInstance.volunteerInformationAccentColor).toBe('#123456');
+      expect(expectedColors).toContain(heading.style.borderLeftColor);
+      expect(expectedColors).toContain(highlight.style.color);
+      separators.forEach(separator => {
+        expect(expectedColors).toContain(separator.style.backgroundColor);
+      });
+    });
+
+    it('applies the common title and description styles to every item', () => {
+      const element = renderVolunteerInformation(volunteerInformation());
+      const titles = Array.from(element.querySelectorAll('.volunteer-information__item-title')) as HTMLElement[];
+      const descriptions = Array.from(
+        element.querySelectorAll('.volunteer-information__item-description')
+      ) as HTMLElement[];
+
+      titles.forEach(title => {
+        expect(title.style.fontFamily).toBe('Arial');
+        expect(title.style.fontSize).toBe('21px');
+        expect(title.style.color).toBe('rgb(18, 52, 86)');
+        expect(title.style.fontWeight).toBe('650');
+      });
+      descriptions.forEach(description => {
+        expect(description.style.fontFamily).toBe('Georgia');
+        expect(description.style.fontSize).toBe('15px');
+        expect(description.style.color).toBe('rgb(101, 67, 33)');
+        expect(description.style.fontWeight).toBe('400');
+      });
+    });
+
+    it('accepts intermediate API font weights using correctly registered Poppins faces', () => {
+      const element = renderVolunteerInformation(volunteerInformation({
+        titleStyle: { fontFamily: 'Poppins', fontWeight: 550 },
+        descriptionStyle: { fontFamily: 'Poppins', fontWeight: 500 },
+      }));
+      expect((element.querySelector('.volunteer-information__item-title') as HTMLElement).style.fontWeight)
+        .toBe('550');
+      expect((element.querySelector('.volunteer-information__item-description') as HTMLElement).style.fontWeight)
+        .toBe('500');
+
+      const fontStylesheet = readFileSync(`${__dirname}/../../assets/fonts/poppins/stylesheet.css`, 'utf8');
+      expect(fontStylesheet).toMatch(/font-family:\s*'Poppins';[\s\S]*?Poppins-Medium\.woff2[\s\S]*?font-weight:\s*500;/);
+      expect(fontStylesheet).toMatch(/font-family:\s*'Poppins';[\s\S]*?Poppins-SemiBold\.woff2[\s\S]*?font-weight:\s*600;/);
+    });
+
+    it('renders safe dynamic images with API-configured dimensions', () => {
+      const element = renderVolunteerInformation(volunteerInformation());
+      const icon = element.querySelector('.volunteer-information__icon') as HTMLImageElement;
+      const image = element.querySelector('.volunteer-information__image') as HTMLImageElement;
+      const imageFrame = element.querySelector('.volunteer-information__image-frame') as HTMLElement;
+
+      expect(icon.getAttribute('src')).toBe('/assets/youth.svg');
+      expect(image.getAttribute('src')).toBe('/assets/volunteers.jpg');
+      expect(image.style.width).toBe('572px');
+      expect(image.style.height).toBe('338px');
+      expect(imageFrame.style.width).toBe('572px');
+    });
+
+    it('removes a failed Vision image block and centers the remaining content', () => {
+      const element = renderVolunteerInformation(volunteerInformation());
+      const image = element.querySelector('.volunteer-information__image') as HTMLImageElement;
+
+      image.dispatchEvent(new Event('error'));
+      fixture.detectChanges();
+
+      expect(element.querySelector('.volunteer-information__image-frame')).toBeNull();
+      expect(element.querySelector('.volunteer-information__layout')?.classList).toContain('without-image');
+    });
+
+    it('handles empty items and falls back for invalid optional styles and dimensions', () => {
+      const element = renderVolunteerInformation(volunteerInformation({
+        accentColor: 'invalid',
+        titleStyle: { fontSize: 'invalid', color: 'invalid' },
+        descriptionStyle: null,
+        items: [],
+        image: { src: '/assets/volunteers.jpg', width: 'invalid', height: 'invalid' },
+      }));
+      const image = element.querySelector('.volunteer-information__image') as HTMLImageElement;
+
+      expect(element.querySelector('.volunteer-information__item')).toBeNull();
+      expect(element.querySelector('.volunteer-information__separator')).toBeNull();
+      expect(fixture.componentInstance.volunteerInformationTitleStyle['font-size']).toBe('20px');
+      expect(fixture.componentInstance.volunteerInformationTitleStyle.color).toBe('#262626');
+      expect(fixture.componentInstance.volunteerInformationAccentColor).toBe('#2F499F');
+      expect(fixture.componentInstance.volunteerInformationDescriptionStyle['font-size']).toBe('16px');
+      expect(image.style.width).toBe('572px');
+      expect(image.style.height).toBe('338px');
+    });
+
+    it('handles a missing items array without rendering empty item markup', () => {
+      const config = volunteerInformation();
+      delete (config as any).items;
+      const element = renderVolunteerInformation(config);
+
+      expect(element.querySelector('.volunteer-information__items')).toBeNull();
+      expect(element.querySelector('.volunteer-information__separator')).toBeNull();
+    });
+
+    it('rejects unsafe image URLs without dropping valid text content', () => {
+      const element = renderVolunteerInformation(volunteerInformation({
+        items: [{ icon: 'javascript:alert(1)', title: 'Safe title', description: 'Safe description' }],
+        image: { src: 'data:text/html,bad', width: '572px', height: '338px' },
+      }));
+
+      expect(element.querySelector('.volunteer-information__icon')).toBeNull();
+      expect(element.querySelector('.volunteer-information__image-frame')).toBeNull();
+      expect(element.querySelector('.volunteer-information__item-title')?.textContent).toContain('Safe title');
+    });
+
+    it('keeps the layout responsive from small mobile through large desktop', () => {
+      const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
+
+      expect(stylesheet).toMatch(/\.volunteer-information\s*{[\s\S]*?overflow:\s*hidden;/);
+      expect(stylesheet).toMatch(/&__layout\s*{[\s\S]*?max-width:\s*100%;/);
+      expect(stylesheet).toMatch(/grid-template-columns:\s*minmax\(0, 44\.2%\) minmax\(0, 1fr\);/);
+      expect(stylesheet).toMatch(/@media \(max-width: 1023\.98px\)[\s\S]*?grid-template-columns:\s*minmax\(0, 1fr\);/);
+      expect(stylesheet).toMatch(/@media \(max-width: 639\.98px\)[\s\S]*?padding:\s*48px 0;/);
+      expect(stylesheet).toMatch(/&__separator\s*{[\s\S]*?width:\s*100%;[\s\S]*?height:\s*1px;[\s\S]*?min-height:\s*1px;[\s\S]*?margin:\s*16px 0;/);
+      expect(stylesheet).not.toMatch(/&__separator\s*{[\s\S]*?background[^;}]*!important;/);
+      expect(stylesheet).toMatch(/&__image\s*{[\s\S]*?width:\s*100% !important;[\s\S]*?height:\s*auto !important;/);
+    });
+  });
+
+  describe('API-driven custom footer section', () => {
+    const customFooter = (overrides: Record<string, any> = {}) => ({
+      enabled: true,
+      backgroundColor: '#19006B',
+      fontSize: '14px',
+      logo: {
+        src: '/assets/images/india-flag.svg', alt: 'Government of India flag',
+        width: '26px', height: '14px',
+      },
+      leftText: 'Government of India',
+      items: ['Toll Free : 14472 Or 18002122729', 'support.mybharat.gov.in', 'अ'],
+      ...overrides,
+    });
+
+    const renderCustomFooter = (section?: any, legacyFooter?: any): HTMLElement => {
+      const config = tenant();
+      if (section !== undefined) (config as any)['custom-footer-section'] = section;
+      if (legacyFooter !== undefined) (config as any).footer = legacyFooter;
+      initService.configDetails = config;
+      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('renders dynamic logo and text only when explicitly enabled', () => {
+      const element = renderCustomFooter(customFooter());
+      const logo = element.querySelector('.custom-footer-section__logo') as HTMLImageElement;
+
+      expect(element.querySelector('#custom-footer-section')).not.toBeNull();
+      expect(element.querySelector('.custom-footer-section__left-text')?.textContent)
+        .toContain('Government of India');
+      expect(element.querySelectorAll('.custom-footer-section__item')).toHaveLength(3);
+      expect(logo.getAttribute('src')).toBe('/assets/images/india-flag.svg');
+      expect(logo.getAttribute('alt')).toBe('Government of India flag');
+    });
+
+    it.each([undefined, null, { enabled: false }])(
+      'stays hidden for missing, null or disabled configuration', section => {
+        const element = renderCustomFooter(section);
+        expect(element.querySelector('#custom-footer-section')).toBeNull();
+      }
+    );
+
+    it('applies only the supported API styles with validated fallbacks', () => {
+      let element = renderCustomFooter(customFooter({
+        backgroundColor: '#123456', fontSize: '16px',
+        logo: { src: '/flag.svg', width: '30px', height: '18px' },
+      }));
+      let footer = element.querySelector('#custom-footer-section') as HTMLElement;
+      let inner = element.querySelector('.custom-footer-section__inner') as HTMLElement;
+      let logo = element.querySelector('.custom-footer-section__logo') as HTMLImageElement;
+
+      expect(fixture.componentInstance.customFooterStyle['background-color']).toBe('#123456');
+      expect(footer.style.backgroundColor).toBe('rgb(18, 52, 86)');
+      expect(inner.style.fontSize).toBe('16px');
+      expect(logo.style.width).toBe('30px');
+      expect(logo.style.height).toBe('18px');
+      fixture.destroy();
+
+      element = renderCustomFooter(customFooter({
+        backgroundColor: 'invalid', fontSize: 'invalid',
+        logo: { src: 'javascript:bad', width: 'invalid', height: 'invalid' },
+        items: [null, '', 'Visible item'],
+      }));
+      expect(fixture.componentInstance.customFooterStyle['background-color']).toBe('#19006B');
+      expect(fixture.componentInstance.customFooterTextStyle['font-size']).toBe('14px');
+      expect(fixture.componentInstance.customFooterLogo.style.width).toBe('26px');
+      expect(fixture.componentInstance.customFooterLogo.style.height).toBe('14px');
+      expect(element.querySelector('.custom-footer-section__logo')).toBeNull();
+      expect(element.querySelectorAll('.custom-footer-section__item')).toHaveLength(1);
+    });
+
+    it('remains independent from the existing image footer', () => {
+      const element = renderCustomFooter(customFooter(), {
+        active: true, image: '/legacy-footer.png', alt: 'Existing footer',
+      });
+
+      expect(element.querySelector('#custom-footer-section')).not.toBeNull();
+      expect(element.querySelector('#footer .footer-image')).not.toBeNull();
+    });
+
+    it('keeps the footer content responsive without exposing layout controls in the API', () => {
+      const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
+
+      expect(stylesheet).toMatch(/\.custom-footer-section\s*{[\s\S]*?width:\s*100%;[\s\S]*?min-height:\s*36px;/);
+      expect(stylesheet).toMatch(/@media \(max-width: 768px\)[\s\S]*?\.custom-footer-section\s*{[\s\S]*?flex-wrap:\s*wrap;/);
+      expect(stylesheet).toMatch(/@media \(max-width: 425px\)[\s\S]*?\.custom-footer-section\s*{[\s\S]*?flex-direction:\s*column;/);
+    });
+  });
+
+  describe('API-driven footer image', () => {
+    const renderFooter = (rootFooter?: any, contentFooter?: any): HTMLElement => {
+      const config = tenant();
+      if (rootFooter !== undefined) (config as any).footer = rootFooter;
+      if (contentFooter !== undefined) (config.content as any).footer = contentFooter;
+      initService.configDetails = config;
+      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture.detectChanges();
+      return fixture.nativeElement as HTMLElement;
+    };
+
+    it('renders the latest footer image supplied at the Form API root', () => {
+      const element = renderFooter({
+        active: true,
+        image: '/assets/footer-updated.png',
+        alt: 'Updated footer',
+        height: 24,
+        fit: 'cover',
+        align: 'right',
+      });
+      const image = element.querySelector('#footer .footer-image') as HTMLImageElement;
+
+      expect(image.getAttribute('src')).toBe('/assets/footer-updated.png');
+      expect(image.getAttribute('alt')).toBe('Updated footer');
+      expect(image.style.height).toBe('24px');
+      expect(image.style.objectFit).toBe('cover');
+      expect(image.style.objectPosition).toBe('right center');
+    });
+
+    it('prefers the current root footer and keeps the legacy content fallback', () => {
+      let element = renderFooter(
+        { active: true, image: '/root-footer.png' },
+        { active: true, image: '/content-footer.png' }
+      );
+      expect((element.querySelector('.footer-image') as HTMLImageElement).getAttribute('src'))
+        .toBe('/root-footer.png');
+      fixture.destroy();
+
+      element = renderFooter(undefined, { active: true, image: '/content-footer.png' });
+      expect((element.querySelector('.footer-image') as HTMLImageElement).getAttribute('src'))
+        .toBe('/content-footer.png');
+    });
+
+    it.each([
+      { active: false, image: '/disabled-footer.png' },
+      { active: true, image: '' },
+    ])('does not render a disabled or empty footer image', footer => {
+      const element = renderFooter(footer);
+      expect(element.querySelector('#footer')).toBeNull();
     });
   });
 
@@ -1115,7 +1671,7 @@ describe('LandingPageComponent statistics', () => {
             styleData: {
               height: '430px', width: '90%', backgroundColor: '#f5f7fb', titleColor: '#123456',
               titleFontSize: '26px', titleFontWeight: 800, titleUnderlineColor: '#ff6600',
-              titleUnderlineWidth: '50%',
+              titleUnderlineWidth: '50%', descriptionTextColor: '#654321',
             },
           }), courseStrip({
             key: 'defaultStyles', sectionId: 'default-styles',
@@ -1133,15 +1689,19 @@ describe('LandingPageComponent statistics', () => {
       expect(sections[0].style.getPropertyValue('--custom-course-title-size')).toBe('26px');
       expect(sections[0].style.getPropertyValue('--custom-course-title-weight')).toBe('800');
       expect(sections[0].style.getPropertyValue('--custom-course-title-underline-width')).toBe('50%');
+      expect(sections[0].style.getPropertyValue('--custom-course-description-color')).toBe('#654321');
       expect(sections[1].style.getPropertyValue('--custom-course-strip-height')).toBe('');
       expect(sections[1].style.getPropertyValue('--custom-course-title-size')).toBe('');
       expect(sections[1].style.getPropertyValue('--custom-course-title-underline-width')).toBe('');
+      expect(sections[1].style.getPropertyValue('--custom-course-description-color')).toBe('');
 
       const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
       expect(stylesheet).toMatch(/width:\s*var\(--custom-course-strip-width, 100%\)/);
       expect(stylesheet).toMatch(/background-color:\s*var\(--custom-course-strip-background, #fff\)/);
       expect(stylesheet).toMatch(/font-size:\s*var\(--custom-course-title-size, 20px\)/);
       expect(stylesheet).toMatch(/background-size:\s*var\(--custom-course-title-underline-width, 100%\) 3px/);
+      expect(stylesheet).toMatch(/\.custom-showcased-course-heading-row\s*{[\s\S]*?display:\s*flex;[\s\S]*?align-items:\s*baseline;/);
+      expect(stylesheet).toMatch(/\.custom-showcased-course-description\s*{[\s\S]*?color:\s*var\(--custom-course-description-color, #c75a00\);/);
     });
 
     it('supports titleUnderlineWidth at strip level for Form API schema compatibility', () => {
@@ -1154,6 +1714,26 @@ describe('LandingPageComponent statistics', () => {
       const section = element.querySelector('.custom-showcased-course-strip') as HTMLElement;
 
       expect(section.style.getPropertyValue('--custom-course-title-underline-width')).toBe('40%');
+    });
+
+    it('renders each optional strip description below its heading and omits empty copy', () => {
+      const element = renderCustomCourses({
+        active: true,
+        stripWidgetData: {
+          strips: [courseStrip({ description: 'Build practical volunteering skills.' }), courseStrip({
+            key: 'withoutDescription', sectionId: 'without-description', description: '   ',
+          })],
+        },
+      });
+      const sections = element.querySelectorAll('.custom-showcased-course-strip');
+
+      expect(sections[0].querySelector('.custom-showcased-course-title')?.textContent)
+        .toContain('Courses for Sports Volunteerism');
+      expect(sections[0].querySelector('.custom-showcased-course-description')?.textContent)
+        .toContain('Build practical volunteering skills.');
+      expect(sections[1].querySelector('.custom-showcased-course-description')).toBeNull();
+      expect(fixture.componentInstance.customShowcasedCourseStrips[0].description)
+        .toBe('Build practical volunteering skills.');
     });
 
     it('preserves card and redirect configuration without mutating the Form API object', () => {

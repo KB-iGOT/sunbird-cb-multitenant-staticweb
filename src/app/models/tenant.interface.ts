@@ -188,6 +188,54 @@ export interface TenantCustomHeroSlide {
   title?: string;
 }
 
+export type TenantCustomHeroImageAlignment = 'left' | 'center' | 'right';
+export type TenantCustomHeroCarouselShape = 'default' | 'rounded' | 'square' | 'oval' | 'custom';
+
+/** Deliberately small image contract; layout details stay in the component stylesheet. */
+export interface TenantCustomHeroImage {
+  active?: boolean;
+  url?: string;
+  alt?: string;
+  width?: string;
+  height?: string;
+  alignment?: TenantCustomHeroImageAlignment;
+}
+
+export interface TenantCustomHeroStatisticTextStyle {
+  fontSize?: string;
+  textColor?: string;
+  textAlignment?: 'left' | 'center' | 'right';
+  fontWeight?: string | number;
+}
+
+export interface TenantCustomHeroStatisticText {
+  text?: string;
+  style?: TenantCustomHeroStatisticTextStyle;
+}
+
+export interface TenantCustomHeroStatistic {
+  active?: boolean;
+  icon?: string;
+  iconAlt?: string;
+  title?: TenantCustomHeroStatisticText;
+  description?: TenantCustomHeroStatisticText;
+}
+
+export interface TenantYouthRegistrationImage {
+  url?: string;
+  alt?: string;
+}
+
+export interface TenantYouthRegistrationImages {
+  active?: boolean;
+  images?: Array<string | TenantYouthRegistrationImage> |
+    { [key: string]: string | TenantYouthRegistrationImage };
+  /** Text shown in the final overlapping circle. */
+  text?: string;
+  /** Older alias retained for backward compatibility. */
+  badgeText?: string;
+}
+
 export interface TenantCustomHeroSection {
   active?: boolean;
   styleData?: any;
@@ -198,12 +246,34 @@ export interface TenantCustomHeroSection {
     subheading?: TenantCustomHeroText;
     description?: TenantCustomHeroText;
     bottomAccent?: TenantCustomHeroAccent;
+    registrationCard?: {
+      active?: boolean;
+      icon?: string;
+      iconAlt?: string;
+      text?: TenantCustomHeroText;
+      image?: TenantCustomHeroImage;
+      /** Optional overlapping youth avatars. When valid, these replace the legacy image. */
+      'youth-register-images'?: TenantYouthRegistrationImages;
+    };
   };
   sliderData?: {
     active?: boolean;
-    styleData?: any;
+    styleData?: {
+      shape?: TenantCustomHeroCarouselShape;
+      [key: string]: unknown;
+    };
     indicators?: any;
     sliders?: TenantCustomHeroSlide[];
+    decorativeImages?: {
+      upperLeft?: string;
+      upperRight?: string;
+      lowerRight?: string;
+    };
+  };
+  statistics?: {
+    active?: boolean;
+    backgroundColor?: string;
+    items?: TenantCustomHeroStatistic[];
   };
   marquee?: {
     active?: boolean;
@@ -220,6 +290,40 @@ export interface ResolvedCustomHeroText {
 
 export interface ResolvedCustomHeroSlide extends TenantCustomHeroSlide {
   banners: Required<Pick<TenantResponsiveBanners, 'xs' | 's' | 'xl' | 'xxl'>>;
+}
+
+/** Common typography shared by every information item in the volunteer section. */
+export interface TenantVolunteerInformationTextStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  color?: string;
+  fontWeight?: string | number;
+}
+
+export interface TenantVolunteerInformationSection {
+  enabled?: boolean;
+  /** Optional section width. Defaults to 95% and remains centered. */
+  width?: string;
+  /** Shared by highlighted title text, the vertical title rule and item separators. */
+  accentColor?: string;
+  heading?: string;
+  title?: {
+    highlight?: string;
+    text?: string;
+    subText?: string;
+  };
+  titleStyle?: TenantVolunteerInformationTextStyle;
+  descriptionStyle?: TenantVolunteerInformationTextStyle;
+  items?: Array<{
+    icon?: string;
+    title?: string;
+    description?: string;
+  }>;
+  image?: {
+    src?: string;
+    height?: string;
+    width?: string;
+  };
 }
 
 export interface ResolvedCustomNavItem extends TenantCustomNavigation {
@@ -389,6 +493,21 @@ export interface TenantFooter {
   align?: 'left' | 'center' | 'right';
 }
 
+/** Compact API contract for the independent footer information strip. */
+export interface TenantCustomFooterSection {
+  enabled?: boolean;
+  backgroundColor?: string;
+  fontSize?: string;
+  logo?: {
+    src?: string;
+    alt?: string;
+    width?: string;
+    height?: string;
+  };
+  leftText?: string;
+  items?: string[];
+}
+
 export interface TenantContent {
   title: string;
   subtitle: string;
@@ -424,6 +543,8 @@ export interface TenantCustomShowcasedCourseStyle {
   titleFontSize?: string;
   titleFontWeight?: string | number;
   titleUnderlineColor?: string;
+  /** Optional description colour; all other description styling is component-owned. */
+  descriptionTextColor?: string;
   /** Defaults to the rendered title width; accepts CSS widths such as `48px` or `60%`. */
   titleUnderlineWidth?: string;
 }
@@ -433,6 +554,8 @@ export interface TenantCustomShowcasedCourseStrip {
   key: string;
   sectionId: string;
   title: string;
+  /** Optional copy rendered below this strip's heading. */
+  description?: string;
   styleData?: TenantCustomShowcasedCourseStyle;
   /** Also accepted here for compatibility with flat Form API strip schemas. */
   titleUnderlineWidth?: string;
@@ -450,6 +573,8 @@ export interface TenantCustomShowcasedCourses {
 export interface ResolvedCustomShowcasedCourseStrip {
   key: string;
   sectionId: string;
+  title: string;
+  description: string;
   style: { [key: string]: string };
   widgetData: { [key: string]: any; strips: TenantCustomShowcasedCourseStrip[] };
 }
@@ -472,8 +597,12 @@ export interface TenantConfig {
   'custom-navigation'?: TenantCustomNavigation[];
   /** Optional replacement for the legacy hero. It is used only when explicitly active. */
   'custom-hero-section'?: TenantCustomHeroSection;
+  /** Optional vision/strategy section. It is rendered only when explicitly enabled. */
+  'volunteer-information'?: TenantVolunteerInformationSection;
   content: TenantContent;
   contact: TenantContact;
   /** Footer block as stored by the form (`content.footer` is also supported). */
   footer?: TenantFooter;
+  /** Independent textual footer strip, rendered only when explicitly enabled. */
+  'custom-footer-section'?: TenantCustomFooterSection;
 }

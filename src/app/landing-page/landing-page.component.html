@@ -75,11 +75,12 @@
 
   <!-- Optional API-driven hero. The legacy hero below remains the fallback. -->
   <ng-container *ngIf="customHeroEnabled">
-    <section id="hero" class="custom-hero" [ngStyle]="customHeroStyle">
+    <section id="hero" class="custom-hero" [class.has-registration-card]="customHeroRegistration.visible"
+      [ngStyle]="customHeroStyle">
       <div class="custom-hero-overlay" [ngStyle]="customHeroOverlayStyle" aria-hidden="true"></div>
       <div class="custom-hero-layout">
         <div class="custom-hero-copy">
-          <span *ngIf="customHeroAccentVisible.top" class="custom-hero-accent"
+          <span *ngIf="customHeroAccentVisible.top" class="custom-hero-accent custom-hero-accent-top"
             [ngStyle]="customHeroAccentStyles.top" aria-hidden="true"></span>
           <div *ngIf="customHeroContent.tagline.active" class="custom-hero-text custom-hero-tagline"
             [ngStyle]="customHeroContent.tagline.style">{{ customHeroContent.tagline.text }}</div>
@@ -89,22 +90,58 @@
             [ngStyle]="customHeroContent.subheading.style">{{ customHeroContent.subheading.text }}</h2>
           <p *ngIf="customHeroContent.description.active" class="custom-hero-text custom-hero-description"
             [ngStyle]="customHeroContent.description.style">{{ customHeroContent.description.text }}</p>
-          <span *ngIf="customHeroAccentVisible.bottom" class="custom-hero-accent"
+          <div *ngIf="customHeroRegistration.visible" class="custom-hero-registration-card">
+            <img *ngIf="customHeroRegistration.icon" class="custom-hero-registration-icon"
+              [src]="customHeroRegistration.icon" [alt]="customHeroRegistration.iconAlt"
+              (error)="onCustomHeroImageError($event)" />
+            <span *ngIf="!customHeroRegistration.icon && customHeroRegistration.iconName"
+              class="material-icons custom-hero-registration-icon custom-hero-material-icon" aria-hidden="true">
+              {{ customHeroRegistration.iconName }}
+            </span>
+            <div class="custom-hero-registration-body">
+              <div *ngIf="customHeroRegistration.text.active" class="custom-hero-text custom-hero-registration-text"
+                [ngStyle]="customHeroRegistration.text.style">{{ customHeroRegistration.text.text }}</div>
+              <div *ngIf="customHeroRegistration.youthImages.length" class="custom-hero-youth-images"
+                aria-label="Registered youth">
+                <img *ngFor="let youth of customHeroRegistration.youthImages; let i = index"
+                  class="custom-hero-youth-image" [src]="youth.url"
+                  [alt]="youth.alt || ('Registered youth ' + (i + 1))"
+                  (error)="onCustomHeroImageError($event)" />
+                <span *ngIf="customHeroRegistration.badgeText" class="custom-hero-youth-badge">
+                  {{ customHeroRegistration.badgeText }}
+                </span>
+              </div>
+              <img *ngIf="customHeroRegistration.imageUrl" class="custom-hero-configurable-image"
+                [class.align-center]="customHeroRegistration.imageAlignment === 'center'"
+                [class.align-right]="customHeroRegistration.imageAlignment === 'right'"
+                [src]="customHeroRegistration.imageUrl" [alt]="customHeroRegistration.registrationAlt"
+                [ngStyle]="customHeroRegistration.imageStyle" (error)="onCustomHeroImageError($event)" />
+            </div>
+          </div>
+          <span *ngIf="customHeroAccentVisible.bottom" class="custom-hero-accent custom-hero-accent-bottom"
             [ngStyle]="customHeroAccentStyles.bottom" aria-hidden="true"></span>
         </div>
 
-        <div *ngIf="customHeroSlides.length" class="custom-hero-carousel-column">
-          <section class="custom-hero-carousel" [ngStyle]="customHeroCarouselStyle"
-            aria-roledescription="carousel" aria-label="Featured activities">
-            <picture *ngFor="let slide of customHeroSlides; let i = index" class="custom-hero-slide"
-              [class.is-active]="i === customHeroSlideIndex" [attr.aria-hidden]="i !== customHeroSlideIndex">
-              <source media="(min-width: 1600px)" [srcset]="slide.banners.xxl">
-              <source media="(min-width: 1024px)" [srcset]="slide.banners.xl">
-              <source media="(min-width: 640px)" [srcset]="slide.banners.s">
-              <img [src]="slide.banners.xs" [alt]="slide.alt || slide.title || 'Featured activity'"
-                [attr.loading]="i === 0 ? 'eager' : 'lazy'" />
-            </picture>
-          </section>
+        <div *ngIf="customHeroSlides.length" class="custom-hero-carousel-column"
+          [class.has-custom-shape]="customHeroShape === 'custom'">
+          <div class="custom-hero-carousel-frame" [class.shape-custom-frame]="customHeroShape === 'custom'"
+            [ngStyle]="customHeroCarouselStyle">
+            <section class="custom-hero-carousel" [ngClass]="'shape-' + customHeroShape"
+              [ngStyle]="customHeroCarouselStyle" aria-roledescription="carousel" aria-label="Featured activities">
+              <picture *ngFor="let slide of customHeroSlides; let i = index" class="custom-hero-slide"
+                [class.is-active]="i === customHeroSlideIndex" [attr.aria-hidden]="i !== customHeroSlideIndex">
+                <source media="(min-width: 1600px)" [srcset]="slide.banners.xxl">
+                <source media="(min-width: 1024px)" [srcset]="slide.banners.xl">
+                <source media="(min-width: 640px)" [srcset]="slide.banners.s">
+                <img [src]="slide.banners.xs" [alt]="slide.alt || slide.title || 'Featured activity'"
+                  [attr.loading]="i === 0 ? 'eager' : 'lazy'" (error)="onCustomHeroImageError($event)" />
+              </picture>
+            </section>
+            <span *ngFor="let image of customHeroDecorativeImages"
+              class="custom-hero-decoration" [ngClass]="image.position" aria-hidden="true">
+              <img [src]="image.url" alt="" (error)="onCustomHeroImageError($event)" />
+            </span>
+          </div>
           <div *ngIf="customHeroIndicatorsVisible" class="custom-hero-indicators"
             [ngStyle]="customHeroIndicatorStyle" role="tablist" aria-label="Choose carousel slide">
             <button *ngFor="let slide of customHeroSlides; let i = index" type="button"
@@ -114,9 +151,29 @@
           </div>
         </div>
       </div>
+
+      <div *ngIf="customHeroStatistics.length" class="custom-hero-statistics"
+        [ngStyle]="customHeroStatisticsStyle">
+        <article *ngFor="let statistic of customHeroStatistics" class="custom-hero-stat-card">
+          <img *ngIf="statistic.icon" class="custom-hero-stat-icon" [src]="statistic.icon"
+            [alt]="statistic.iconAlt" (error)="onCustomHeroImageError($event)" />
+          <span *ngIf="!statistic.icon && statistic.iconName"
+            class="material-icons custom-hero-stat-icon custom-hero-material-icon" aria-hidden="true">
+            {{ statistic.iconName }}
+          </span>
+          <div class="custom-hero-stat-copy">
+            <div *ngIf="statistic.title.text" class="custom-hero-stat-title" [ngStyle]="statistic.title.style">
+              {{ statistic.title.text }}
+            </div>
+            <div *ngIf="statistic.description.text" class="custom-hero-stat-description"
+              [ngStyle]="statistic.description.style">{{ statistic.description.text }}</div>
+          </div>
+        </article>
+      </div>
     </section>
 
     <div *ngIf="customHeroMarqueeItems.length" class="custom-hero-marquee"
+      [class.is-enhanced-hero-marquee]="customHeroRegistration.visible || customHeroStatistics.length"
       [class.pause-on-hover]="customHeroMarqueePauseOnHover" [ngStyle]="customHeroMarqueeStyle">
       <div class="custom-hero-marquee-track" [class.is-paused]="customHeroMarqueePaused">
         <div *ngFor="let copy of [0, 1, 2, 3]" class="custom-hero-marquee-group" [attr.aria-hidden]="copy > 0">
@@ -229,6 +286,55 @@
           d="M0 85.0547C0 85.0547 228.2 199.895 384.1 190.602C540 181.309 633.391 143.004 804.696 162.156C976 181.309 1472.86 132.989 1612.8 0V223.758H0V85.0547Z"
           fill="#FDFDFF" />
       </svg>
+    </div>
+  </section>
+
+  <!-- Optional API-driven vision and strategy section. -->
+  <section *ngIf="volunteerInformationEnabled" id="volunteer-information" class="volunteer-information"
+    [ngStyle]="volunteerInformationStyle">
+    <div class="volunteer-information__layout" [class.without-image]="!volunteerInformationImage.src">
+      <div class="volunteer-information__content">
+        <p *ngIf="volunteerInformationHeading" class="volunteer-information__eyebrow">
+          {{ volunteerInformationHeading }}
+        </p>
+        <h2 *ngIf="volunteerInformationTitle.highlight || volunteerInformationTitle.text || volunteerInformationTitle.subText"
+          class="volunteer-information__heading" [style.border-left-color]="volunteerInformationAccentColor">
+          <span *ngIf="volunteerInformationTitle.highlight" class="volunteer-information__highlight"
+            [style.color]="volunteerInformationAccentColor">
+            {{ volunteerInformationTitle.highlight }}
+          </span><span *ngIf="volunteerInformationTitle.text"> {{ volunteerInformationTitle.text }}</span>
+          <span *ngIf="volunteerInformationTitle.subText" class="volunteer-information__sub-title">
+            {{ volunteerInformationTitle.subText }}
+          </span>
+        </h2>
+
+        <div *ngIf="volunteerInformationItems.length" class="volunteer-information__items">
+          <ng-container *ngFor="let item of volunteerInformationItems; let last = last">
+            <article class="volunteer-information__item">
+              <span *ngIf="item.icon" class="volunteer-information__icon-wrap">
+                <img class="volunteer-information__icon" [src]="item.icon" [alt]="item.title || ''"
+                  loading="lazy" (error)="onCustomHeroImageError($event)" />
+              </span>
+              <div class="volunteer-information__item-copy">
+                <h3 *ngIf="item.title" class="volunteer-information__item-title"
+                  [ngStyle]="volunteerInformationTitleStyle">{{ item.title }}</h3>
+                <p *ngIf="item.description" class="volunteer-information__item-description"
+                  [ngStyle]="volunteerInformationDescriptionStyle">{{ item.description }}</p>
+              </div>
+            </article>
+            <div *ngIf="!last" class="volunteer-information__separator"
+              [style.background-color]="volunteerInformationAccentColor" aria-hidden="true"></div>
+          </ng-container>
+        </div>
+      </div>
+
+      <figure *ngIf="volunteerInformationImage.src" class="volunteer-information__image-frame"
+        [ngStyle]="volunteerInformationImageFrameStyle">
+        <img class="volunteer-information__image" [src]="volunteerInformationImage.src"
+          [alt]="volunteerInformationHeading || 'Volunteer information'"
+          [ngStyle]="volunteerInformationImage.style" loading="lazy"
+          (error)="onCustomHeroImageError($event)" />
+      </figure>
     </div>
   </section>
 
@@ -522,10 +628,32 @@
   <section *ngFor="let strip of customShowcasedCourseStrips" class="custom-showcased-course-strip"
     [id]="strip.sectionId" [attr.data-strip-key]="strip.key" [ngStyle]="strip.style">
     <div class="custom-showcased-course-strip-content container-balanced mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="custom-showcased-course-heading-row">
+        <h2 class="custom-showcased-course-title">{{ strip.title }}</h2>
+        <p *ngIf="strip.description" class="custom-showcased-course-description">{{ strip.description }}</p>
+      </div>
       <sb-uic-content-strip-with-tabs [widgetData]="strip.widgetData">
       </sb-uic-content-strip-with-tabs>
     </div>
   </section>
+
+  <!-- Independent API-driven footer information strip. -->
+  <footer *ngIf="customFooterEnabled" id="custom-footer-section" class="custom-footer-section"
+    [ngStyle]="customFooterStyle">
+    <div class="custom-footer-section__inner" [ngStyle]="customFooterTextStyle">
+      <div class="custom-footer-section__identity">
+        <img *ngIf="customFooterLogo.src" class="custom-footer-section__logo"
+          [src]="customFooterLogo.src" [alt]="customFooterLogo.alt"
+          [ngStyle]="customFooterLogo.style" (error)="onCustomHeroImageError($event)" />
+        <span *ngIf="customFooterLeftText" class="custom-footer-section__left-text">
+          {{ customFooterLeftText }}
+        </span>
+      </div>
+      <div *ngIf="customFooterItems.length" class="custom-footer-section__items">
+        <span *ngFor="let item of customFooterItems" class="custom-footer-section__item">{{ item }}</span>
+      </div>
+    </div>
+  </footer>
 
   <!-- Footer image, enabled/disabled from the form configuration -> content.footer -->
   <footer id="footer" class="footer-section" *ngIf="footer">
