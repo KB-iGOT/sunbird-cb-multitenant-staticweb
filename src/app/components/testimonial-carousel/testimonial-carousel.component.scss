@@ -76,20 +76,32 @@
   }
 }
 
+/* native <progress>: a 2px grey track (drawn as a centred line) under a 4px rounded fill */
+$progress-track: linear-gradient(#D5D9E2, #D5D9E2) center / 100% 2px no-repeat;
+$progress-fill: var(--page-heading-color, #1F2A4D);
+
 .progress {
   flex: 1 1 auto;
-  height: 2px;
-  background-color: #D5D9E2;
-  position: relative;
+  height: 4px;
+  border: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  background: $progress-track;
+  color: $progress-fill;
 
-  .progress-fill {
-    position: absolute;
-    left: 0;
-    top: -1px;
-    height: 4px;
+  &::-webkit-progress-bar {
+    background: $progress-track;
+  }
+
+  &::-webkit-progress-value {
+    background-color: $progress-fill;
     border-radius: 2px;
-    background-color: var(--page-heading-color, #1F2A4D);
     transition: width 0.3s ease;
+  }
+
+  &::-moz-progress-bar {
+    background-color: $progress-fill;
+    border-radius: 2px;
   }
 }
 

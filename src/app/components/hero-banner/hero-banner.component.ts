@@ -26,26 +26,29 @@ export class HeroBannerComponent implements OnChanges {
   statistics: HeroStatistic[] = [];
 
   ngOnChanges(): void {
-    const data: HeroBannerData = (this.section && this.section.data) || {};
+    const data: HeroBannerData = this.section?.data ?? {};
     const sliderData = data.sliderData;
     this.sliders = isActive(sliderData)
-      ? ((sliderData && sliderData.sliders) || []).filter(isActive).map(HeroBannerComponent.fillBannerSizes)
+      ? (sliderData?.sliders ?? []).filter(isActive).map(HeroBannerComponent.fillBannerSizes)
       : [];
-    this.sliderStyle = (sliderData && sliderData.styleData) || {};
-    this.statistics = (data.statistics || []).filter(isActive);
+    this.sliderStyle = sliderData?.styleData ?? {};
+    this.statistics = (data.statistics ?? []).filter(isActive);
   }
 
   get style(): HeroBannerStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 
   /** Every banner size falls back to the largest one configured (same as the default theme). */
   private static fillBannerSizes(slide: any): any {
-    const banners = { ...(slide && slide.banners) };
-    const fallback = banners.xl || banners.l || banners.m || banners.s || banners.xs || banners.xxl;
+    const banners = { ...slide?.banners };
+    // the first size with a url; empty strings count as missing
+    const fallback = [banners.xl, banners.l, banners.m, banners.s, banners.xs, banners.xxl].find(Boolean);
     if (fallback) {
       BANNER_SIZES.forEach(size => {
-        banners[size] = banners[size] || fallback;
+        if (!banners[size]) {
+          banners[size] = fallback;
+        }
       });
     }
     return { ...slide, banners };

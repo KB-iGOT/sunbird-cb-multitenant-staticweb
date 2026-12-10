@@ -18,10 +18,10 @@ export class ThemeHostComponent implements OnInit {
   /** Theme name as received from the api. */
   themeName = ''
 
-  constructor(private initService: InitService) {}
+  constructor(private readonly initService: InitService) {}
 
   ngOnInit(): void {
-    this.themeConfig = this.initService.configDetails || null
-    this.themeName = (this.themeConfig && this.themeConfig.themeName) || ''
+    this.themeConfig = this.initService.configDetails ?? null
+    this.themeName = this.themeConfig?.themeName ?? ''
   }
 }

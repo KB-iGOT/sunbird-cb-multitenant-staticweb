@@ -40,7 +40,7 @@ export class TestimonialCarouselComponent implements OnInit, OnChanges, OnDestro
     });
   };
 
-  constructor(private zone: NgZone) {}
+  constructor(private readonly zone: NgZone) {}
 
   ngOnInit(): void {
     if (typeof window !== 'undefined' && window.matchMedia) {
@@ -54,34 +54,32 @@ export class TestimonialCarouselComponent implements OnInit, OnChanges, OnDestro
   }
 
   ngOnChanges(): void {
-    const items = (this.section && this.section.data && this.section.data.items) || [];
+    const items = this.section?.data?.items ?? [];
     this.items = items.filter(item => isActive(item) && !!item.text);
     this.paginate();
   }
 
   ngOnDestroy(): void {
     this.stopAutoPlay();
-    if (this.mediaQuery && this.mediaQuery.removeEventListener) {
+    if (this.mediaQuery?.removeEventListener) {
       this.mediaQuery.removeEventListener('change', this.onMediaChange);
     }
   }
 
   get style(): TestimonialCarouselStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 
   get config(): NonNullable<TestimonialCarouselData['sliderConfig']> {
-    return (this.section && this.section.data && this.section.data.sliderConfig) || {};
+    return this.section?.data?.sliderConfig ?? {};
   }
 
   get itemsPerPage(): number {
     const perPage = Number(this.isMobile ? this.style.responsiveItemsPerPage : this.style.itemsPerPage);
-    return perPage > 0 ? perPage : (this.isMobile ? 1 : 4);
-  }
-
-  /** Share of the progress bar that is filled, in % */
-  get progress(): number {
-    return this.pages.length ? ((this.pageIndex + 1) / this.pages.length) * 100 : 0;
+    if (perPage > 0) {
+      return perPage;
+    }
+    return this.isMobile ? 1 : 4;
   }
 
   get hasPages(): boolean {
@@ -118,7 +116,8 @@ export class TestimonialCarouselComponent implements OnInit, OnChanges, OnDestro
     if (item.initials) {
       return item.initials;
     }
-    const source = item.name || item.designation || '';
+    // the first non-empty of name and designation
+    const source = [item.name, item.designation].find(Boolean) ?? '';
     return source.split(/\s+/).filter(Boolean).slice(0, 2).map(word => word[0].toUpperCase()).join('');
   }
 

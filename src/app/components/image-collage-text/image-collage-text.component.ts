@@ -34,25 +34,23 @@ export class ImageCollageTextComponent implements OnChanges {
   highlight: PageActiveText | null = null;
 
   ngOnChanges(): void {
-    const data: ImageCollageData = (this.section && this.section.data) || {};
+    const data = this.data;
     // without a position, images take the left, center and right slots in order
-    this.images = (data.images || []).filter(isActive).slice(0, POSITIONS.length).map((image, index) => ({
+    this.images = (data.images ?? []).filter(isActive).slice(0, POSITIONS.length).map((image, index) => ({
       ...image,
       position: POSITIONS.includes(String(image.position)) ? image.position : POSITIONS[index],
-      rounded: RECTANGLE_SHAPES.includes(String(image.shape || '').toLowerCase()),
+      rounded: RECTANGLE_SHAPES.includes(String(image.shape ?? '').toLowerCase()),
     }));
-    this.paragraphs = (data.paragraphs || []).filter(p => isActive(p) && !!p.text);
-    this.highlight = isActive(data.highlightText) && data.highlightText && data.highlightText.text
-      ? data.highlightText
-      : null;
+    this.paragraphs = (data.paragraphs ?? []).filter(p => isActive(p) && !!p.text);
+    this.highlight = isActive(data.highlightText) && data.highlightText?.text ? data.highlightText : null;
   }
 
   get data(): ImageCollageData {
-    return (this.section && this.section.data) || {};
+    return this.section?.data ?? {};
   }
 
   get style(): ImageCollageStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 
   get showCta(): boolean {

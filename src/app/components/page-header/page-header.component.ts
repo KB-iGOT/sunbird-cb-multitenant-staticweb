@@ -2,7 +2,7 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { PageButton, PageHeader, PageLink } from '../../models/page-config.interface';
-import { PageLinkDirective, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, firstNonEmpty, isActive } from '../shared/page-link.directive';
 
 /** Link types the header renders; the language pickers are not part of this header. */
 const HEADER_LINK_TYPES = ['scroll', 'navigate', 'newTab', 'link', 'copy'];
@@ -29,23 +29,25 @@ export class PageHeaderComponent implements OnChanges {
   menuOpen = false;
 
   ngOnChanges(): void {
-    const header = this.header || {};
-    this.navItems = (header.navigation || []).filter(nav =>
-      isActive(nav) && HEADER_LINK_TYPES.includes(String(nav.type || 'navigate')));
+    const header = this.header ?? {};
+    // empty strings from the config count as missing, so ternaries are used instead of `??` below
+    this.navItems = (header.navigation ?? []).filter(nav =>
+      isActive(nav) && HEADER_LINK_TYPES.includes(nav.type ? String(nav.type) : 'navigate'));
 
     const logo = header.logo;
-    this.logoImage = isActive(logo) ? ((logo && logo.image) || this.fallbackLogo) : '';
-    this.logoLink = logo && logo.link ? { url: logo.link, type: 'navigate' } : null;
+    const logoImage = logo?.image ? logo.image : this.fallbackLogo;
+    this.logoImage = isActive(logo) ? logoImage : '';
+    this.logoLink = logo?.link ? { url: logo.link, type: 'navigate' } : null;
 
     const button = header.loginButton;
-    this.loginButton = isActive(button) && button && button.text
-      ? { ...button, url: button.link || button.url, type: button.type || 'navigate' }
+    this.loginButton = isActive(button) && button?.text
+      ? { ...button, url: firstNonEmpty(button.link, button.url), type: firstNonEmpty(button.type, 'navigate') }
       : null;
     this.loginButtonStyle = {};
-    if (button && button.backgroundColor) {
+    if (button?.backgroundColor) {
       this.loginButtonStyle['background-color'] = button.backgroundColor;
     }
-    if (button && button.textColor) {
+    if (button?.textColor) {
       this.loginButtonStyle.color = button.textColor;
     }
   }

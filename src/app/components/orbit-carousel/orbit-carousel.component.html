@@ -12,7 +12,7 @@
         <div class="orbit-ring outer"></div>
         <div class="orbit-ring inner"></div>
         <div class="orbit-center" *ngIf="data.centerImage?.active !== false && data.centerImage?.image">
-          <img [src]="data.centerImage?.image" [alt]="data.centerImage?.alt || ''" />
+          <img [src]="data.centerImage?.image" [alt]="centerAlt" />
         </div>
 
         <button *ngFor="let item of items; let i = index" type="button" class="orbit-item"

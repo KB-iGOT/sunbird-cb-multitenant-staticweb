@@ -33,7 +33,7 @@ export class OrbitCarouselComponent implements OnChanges, OnDestroy {
   private timer: any;
 
   ngOnChanges(): void {
-    const items = ((this.section && this.section.data && this.section.data.items) || []).filter(isActive);
+    const items = (this.section?.data?.items ?? []).filter(isActive);
     this.items = items.map((item, index) => {
       // first item at the top, the rest clockwise
       const angle = (-90 + (360 / items.length) * index) * (Math.PI / 180);
@@ -52,23 +52,28 @@ export class OrbitCarouselComponent implements OnChanges, OnDestroy {
   }
 
   get style(): OrbitCarouselStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 
   get data(): OrbitCarouselData {
-    return (this.section && this.section.data) || {};
+    return this.section?.data ?? {};
+  }
+
+  /** Alt text of the centre picture ('' when not configured). */
+  get centerAlt(): string {
+    return this.data.centerImage?.alt ?? '';
   }
 
   get activeItem(): PlacedOrbitItem | null {
-    return this.items[this.activeIndex] || null;
+    return this.items[this.activeIndex] ?? null;
   }
 
   get showNavs(): boolean {
-    return this.items.length > 1 && !(this.data.sliderConfig && this.data.sliderConfig.showNavs === false);
+    return this.items.length > 1 && this.data.sliderConfig?.showNavs !== false;
   }
 
   get showDots(): boolean {
-    return this.items.length > 1 && !(this.data.sliderConfig && this.data.sliderConfig.showDots === false);
+    return this.items.length > 1 && this.data.sliderConfig?.showDots !== false;
   }
 
   select(index: number): void {

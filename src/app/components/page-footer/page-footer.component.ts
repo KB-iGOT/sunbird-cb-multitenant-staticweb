@@ -32,23 +32,31 @@ export class PageFooterComponent implements OnChanges {
     const footer = this.footer || {};
     this.links = (footer.links || []).filter(link => isActive(link) && !!link.label);
     this.socialLinks = (footer.socialLinks || []).filter(link => isActive(link) && !!link.url);
-    this.logoImage = isActive(footer.logo) ? ((footer.logo && footer.logo.image) || this.fallbackLogo) : '';
-    this.imageStyle = this.showImage ? PageFooterComponent.buildImageStyle(footer.image || {}) : {};
+    // an empty logo image falls back too
+    const logo = footer.logo?.image ? footer.logo.image : this.fallbackLogo;
+    this.logoImage = isActive(footer.logo) ? logo : '';
+    this.imageStyle = this.showImage ? PageFooterComponent.buildImageStyle(footer.image ?? {}) : {};
   }
 
   get showImage(): boolean {
-    const image = this.footer && this.footer.image;
-    return isActive(image) && !!(image && image.image);
+    const image = this.footer?.image;
+    return isActive(image) && !!image?.image;
+  }
+
+  get getAlt(): string {
+    const image = this.footer?.image;
+    return isActive(image) && image?.alt ? image.alt : '';
   }
 
   get showContact(): boolean {
-    const contact = this.footer && this.footer.contact;
-    return isActive(contact) && !!contact && !!(contact.phone || contact.email || contact.address);
+    const contact = this.footer?.contact;
+    // any non-empty detail; empty strings count as missing
+    return isActive(contact) && !!contact && [contact.phone, contact.email, contact.address].some(Boolean);
   }
 
   get copyright(): string {
-    const copyright = this.footer && this.footer.copyright;
-    return isActive(copyright) && copyright && copyright.text ? copyright.text : '';
+    const copyright = this.footer?.copyright;
+    return isActive(copyright) && copyright?.text ? copyright.text : '';
   }
 
   /**
@@ -57,13 +65,15 @@ export class PageFooterComponent implements OnChanges {
    */
   private static buildImageStyle(image: NonNullable<PageFooter['image']>): { [key: string]: string } {
     const height = Number(image.height);
-    if (!(height > 0)) {
+    // also covers a height that is not a number (NaN)
+    if (Number.isNaN(height) || height <= 0) {
       return {};
     }
     return {
       height: `${height}px`,
-      'object-fit': image.fit || 'contain',
-      'object-position': FOOTER_ALIGN[image.align || 'center'] || FOOTER_ALIGN.center,
+      // an empty fit falls back to contain too
+      'object-fit': image.fit ? image.fit : 'contain',
+      'object-position': FOOTER_ALIGN[image.align ?? 'center'] ?? FOOTER_ALIGN.center,
     };
   }
 }

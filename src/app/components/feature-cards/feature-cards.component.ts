@@ -10,7 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FeatureCard, FeatureCardsData, FeatureCardsStyle, PageLink, PageSection } from '../../models/page-config.interface';
 import { SectionBadgeComponent } from '../section-badge/section-badge.component';
-import { PageLinkDirective, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, firstNonEmpty, isActive } from '../shared/page-link.directive';
 
 type DisplayCard = FeatureCard & { pageLink: PageLink | null };
 
@@ -60,7 +60,7 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
   /** The track only exists while there are cards, so it is watched as it comes and goes. */
   @ViewChild('scrollTrack')
   set scrollTrack(ref: ElementRef<HTMLElement> | undefined) {
-    const track = ref ? ref.nativeElement : null;
+    const track = ref?.nativeElement ?? null;
     if (track === this.track) {
       return;
     }
@@ -73,13 +73,14 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
     }
   }
 
-  constructor(private cdr: ChangeDetectorRef) {}
+  constructor(private readonly cdr: ChangeDetectorRef) {}
 
   ngOnChanges(): void {
-    const cards = (this.section && this.section.data && this.section.data.cards) || [];
+    const cards = this.section?.data?.cards ?? [];
     this.cards = cards.filter(isActive).map(card => ({
       ...card,
-      pageLink: card.link ? { url: card.link, type: card.linkType || 'newTab' } : null,
+      // an empty link type opens a new tab too
+      pageLink: card.link ? { url: card.link, type: firstNonEmpty(card.linkType, 'newTab') } : null,
     }));
     // rendered once first; refresh() measures and switches to looping if needed
     this.setLooping(false);
@@ -93,7 +94,7 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
   }
 
   get style(): FeatureCardsStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 
   get columns(): number {
@@ -105,7 +106,7 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
   }
 
   get rotational(): boolean {
-    return !!(this.section && this.section.enableRotationalCards === true);
+    return this.section?.enableRotationalCards === true;
   }
 
   onTrackScroll(): void {
@@ -148,7 +149,7 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
       this.wrapAround();
     }
     const card = track.querySelector<HTMLElement>('.feature-card');
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
+    const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
     const step = card ? card.offsetWidth + gap : track.clientWidth;
     track.scrollBy({ left: direction * step, behavior: 'smooth' });
   }
@@ -200,17 +201,17 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
     if (!cardEls.length) {
       return false;
     }
-    const gap = parseFloat(getComputedStyle(track).columnGap) || 0;
     const trackStyle = getComputedStyle(track);
+    const gap = Number.parseFloat(trackStyle.columnGap) || 0;
     const visibleWidth = track.clientWidth
-      - (parseFloat(trackStyle.paddingLeft) || 0) - (parseFloat(trackStyle.paddingRight) || 0);
+      - (Number.parseFloat(trackStyle.paddingLeft) || 0) - (Number.parseFloat(trackStyle.paddingRight) || 0);
     const setWidth = this.cards.length * (cardEls[0].offsetWidth + gap) - gap;
     return setWidth > visibleWidth + 1;
   }
 
   /** Width of one copy of the cards (distance from a card to its copy), 0 when not looping. */
   private loopWidth(): number {
-    const cardEls = this.track ? this.track.querySelectorAll<HTMLElement>('.feature-card') : null;
+    const cardEls = this.track?.querySelectorAll<HTMLElement>('.feature-card');
     const count = this.cards.length;
     if (!this.looping || !cardEls || cardEls.length < count * 2) {
       return 0;

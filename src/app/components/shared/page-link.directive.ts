@@ -12,9 +12,17 @@ export function isActive(item: { active?: boolean } | null | undefined): boolean
   return !!item && item.active !== false;
 }
 
+/**
+ * The first value that is set and not empty. Config fields often come as "" when unset,
+ * which `??` would keep, so this is used where an empty string must fall back too.
+ */
+export function firstNonEmpty<T>(...values: (T | null | undefined)[]): T | undefined {
+  return values.find(Boolean) ?? undefined;
+}
+
 /** Smooth scrolls to the element with this id, with or without a leading '#'. */
 export function scrollToSection(sectionId: string | null | undefined): void {
-  const id = (sectionId || '').replace(/^#/, '');
+  const id = (sectionId ?? '').replace(/^#/, '');
   const section = id ? document.getElementById(id) : null;
   if (section) {
     section.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -24,7 +32,7 @@ export function scrollToSection(sectionId: string | null | undefined): void {
 /** The async clipboard api is missing on http origins and older browsers. */
 export function writeToClipboard(text: string): Promise<void> {
   const clipboard = navigator.clipboard;
-  if (clipboard && clipboard.writeText) {
+  if (clipboard?.writeText) {
     return clipboard.writeText(text);
   }
   return new Promise<void>((resolve, reject) => {
@@ -36,12 +44,13 @@ export function writeToClipboard(text: string): Promise<void> {
     textarea.style.opacity = '0';
     document.body.appendChild(textarea);
     textarea.select();
-    const copied = document.execCommand('copy');
+    // execCommand is deprecated but is the only copy api left where navigator.clipboard is missing
+    const copied = document.execCommand('copy'); // NOSONAR
     document.body.removeChild(textarea);
     if (copied) {
       resolve();
     } else {
-      reject();
+      reject(new Error('The browser refused to copy the text'));
     }
   });
 }
@@ -75,26 +84,27 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
   copied = false;
   private copiedTimeout: any;
 
-  constructor(private initService: InitService) {}
+  constructor(private readonly initService: InitService) {}
 
+  // empty strings from the config count as missing, so ternaries are used instead of `??` below
   get type(): string {
-    return String((this.link && this.link.type) || 'navigate');
+    return this.link?.type ? String(this.link.type) : 'navigate';
   }
 
   get copiedLabel(): string {
-    return (this.link && this.link.copiedLabel) || DEFAULT_COPIED_LABEL;
+    return this.link?.copiedLabel ? this.link.copiedLabel : DEFAULT_COPIED_LABEL;
   }
 
   ngOnChanges(): void {
-    const link = this.link || {};
-    const url = link.url || '';
+    const link = this.link ?? {};
+    const url = link.url ?? '';
     this.target = null;
     this.rel = null;
     this.role = null;
 
     switch (this.type) {
       case 'scroll':
-        this.href = `#${(link.sectionId || url).replace(/^#/, '')}`;
+        this.href = `#${(link.sectionId ? link.sectionId : url).replace(/^#/, '')}`;
         break;
       case 'copy':
         this.href = '#';
@@ -115,13 +125,14 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
 
   @HostListener('click', ['$event'])
   onClick(event: Event): void {
-    const link = this.link || {};
+    const link = this.link ?? {};
     if (this.type === 'scroll') {
       event.preventDefault();
-      scrollToSection(link.sectionId || link.url);
+      scrollToSection(link.sectionId ? link.sectionId : link.url);
     } else if (this.type === 'copy') {
       event.preventDefault();
-      this.copy(link.copyText || link.label || link.url || '');
+      // the first non-empty of copy text, label and url
+      this.copy([link.copyText, link.label, link.url].find(Boolean) ?? '');
     } else if (!this.href) {
       // an anchor without a url would reload the page
       event.preventDefault();

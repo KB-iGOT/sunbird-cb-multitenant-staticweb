@@ -29,5 +29,5 @@
 
   <!-- image strip, same as the default theme footer image -->
   <img *ngIf="showImage" class="footer-image" [src]="footer?.image?.image"
-    [alt]="footer?.image?.alt || companyName" [ngStyle]="imageStyle" />
+    [alt]="getAlt || companyName" [ngStyle]="imageStyle" />
 </footer>

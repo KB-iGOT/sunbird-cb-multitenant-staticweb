@@ -80,20 +80,27 @@
   will-change: transform;
 }
 
+/* equal slots (width set from the component); the logo fills the slot width */
 .logo-slot {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0 16px;
+  /* 7.5px each side: 15px gap between neighbouring logos */
+  padding: 0 7.5px;
   box-sizing: border-box;
 
   .image-wrapper {
-    max-width: 100%;
+    width: 100%;
+  }
 
-    img {
-      max-width: 100%;
-    }
+  img {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    /* keeps tall or square logos from growing too big: at least 100px, or the configured logo height */
+    max-height: max(var(--logo-height), 100px);
+    object-fit: contain;
   }
 }
 

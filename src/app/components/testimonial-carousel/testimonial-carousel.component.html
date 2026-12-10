@@ -12,10 +12,8 @@
         <button *ngIf="config.showNavs !== false" type="button" class="nav-button" (click)="prev()" aria-label="Previous">
           <mat-icon>chevron_left</mat-icon>
         </button>
-        <div *ngIf="config.showProgressBar !== false" class="progress" role="progressbar"
-          [attr.aria-valuenow]="pageIndex + 1" aria-valuemin="1" [attr.aria-valuemax]="pages.length">
-          <span class="progress-fill" [style.width.%]="progress"></span>
-        </div>
+        <progress *ngIf="config.showProgressBar !== false" class="progress" [value]="pageIndex + 1"
+          [max]="pages.length" [attr.aria-label]="'Page ' + (pageIndex + 1) + ' of ' + pages.length"></progress>
         <div *ngIf="config.showDots" class="dots">
           <button *ngFor="let page of pages; let i = index" type="button" class="dot" [class.active]="i === pageIndex"
             (click)="select(i)" [attr.aria-label]="'Page ' + (i + 1)"></button>

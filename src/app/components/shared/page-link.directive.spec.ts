@@ -1,4 +1,6 @@
-import { PageLinkDirective, isActive, resolvePortalUrl, scrollToSection, writeToClipboard } from './page-link.directive';
+import {
+  PageLinkDirective, firstNonEmpty, isActive, resolvePortalUrl, scrollToSection, writeToClipboard,
+} from './page-link.directive';
 
 const flushPromises = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) {
@@ -21,6 +23,19 @@ const addSection = (id: string): any => {
 };
 
 describe('page-link helpers', () => {
+  describe('firstNonEmpty', () => {
+    it('returns the first value that is set and not empty', () => {
+      expect(firstNonEmpty('a', 'b')).toBe('a');
+      expect(firstNonEmpty('', 'b')).toBe('b');
+      expect(firstNonEmpty(undefined, null, '', 'c')).toBe('c');
+    });
+
+    it('is undefined when every value is missing or empty', () => {
+      expect(firstNonEmpty('', null, undefined)).toBeUndefined();
+      expect(firstNonEmpty()).toBeUndefined();
+    });
+  });
+
   afterEach(() => {
     setClipboard(undefined);
     delete (document as any).execCommand;
@@ -93,7 +108,7 @@ describe('page-link helpers', () => {
     it('rejects when the browser refuses to copy', async () => {
       (document as any).execCommand = jest.fn().mockReturnValue(false);
 
-      await expect(writeToClipboard('hello')).rejects.toBeUndefined();
+      await expect(writeToClipboard('hello')).rejects.toThrow('The browser refused to copy the text');
       expect(document.querySelector('textarea')).toBeNull();
     });
   });
@@ -157,10 +172,18 @@ describe('PageLinkDirective', () => {
     expect(directive.copiedLabel).toBe('Done');
   });
 
+  it('treats an empty type and copied label as missing', () => {
+    create({ type: '', copiedLabel: '', url: 'https://example.org' });
+
+    expect(directive.type).toBe('navigate');
+    expect(directive.copiedLabel).toBe('Copied!');
+  });
+
   it('points a scroll link at its section id, or at the url', () => {
     expect(create({ type: 'scroll', sectionId: '#about' }).href).toBe('#about');
     expect(create({ type: 'scroll', url: 'team' }).href).toBe('#team');
     expect(create({ type: 'scroll' }).href).toBe('#');
+    expect(create({ type: 'scroll', sectionId: '', url: 'team' }).href).toBe('#team');
   });
 
   it('makes a copy link a button', () => {
@@ -245,6 +268,28 @@ describe('PageLinkDirective', () => {
     directive.onClick(event);
 
     expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  it('scrolls to the url section when the section id is empty', () => {
+    const section = addSection('team');
+
+    create({ type: 'scroll', sectionId: '', url: '#team' }).onClick(clickEvent());
+
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+
+  it.each([
+    ['the label when the copy text is empty', { copyText: '', label: 'Phone', url: 'tel:1' }, 'Phone'],
+    ['the url when copy text and label are empty', { copyText: '', label: '', url: 'tel:1' }, 'tel:1'],
+  ])('copies %s', async (_case, link, expected) => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    setClipboard({ writeText });
+
+    create({ type: 'copy', ...link }).onClick(clickEvent());
+    await flushPromises();
+
+    expect(writeText).toHaveBeenCalledWith(expected);
   });
 
   it('copies the copy text and confirms it for two seconds', async () => {

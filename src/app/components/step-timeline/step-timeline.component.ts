@@ -17,14 +17,14 @@ export class StepTimelineComponent implements OnChanges {
   steps: TimelineStep[] = [];
 
   ngOnChanges(): void {
-    const steps = (this.section && this.section.data && this.section.data.steps) || [];
+    const steps = this.section?.data?.steps ?? [];
     this.steps = steps.filter(isActive).map(step => ({
       ...step,
-      points: (step.points || []).filter(point => isActive(point) && !!point.text),
+      points: (step.points ?? []).filter(point => isActive(point) && !!point.text),
     }));
   }
 
   get style(): StepTimelineStyle {
-    return (this.section && this.section.styleData) || {};
+    return this.section?.styleData ?? {};
   }
 }

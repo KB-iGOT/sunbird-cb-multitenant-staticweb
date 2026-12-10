@@ -170,4 +170,226 @@ describe('ChatbotComponent', () => {
     component.setFeedback(message, 'down')
     expect(message.feedback).toBe('up')
   })
+
+  describe('panel', () => {
+    it('focuses the input after opening', fakeAsync(() => {
+      component.open()
+      fixture.detectChanges()
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('.chat-input')
+      const focus = jest.spyOn(input, 'focus')
+
+      tick()
+
+      expect(focus).toHaveBeenCalled()
+    }))
+
+    it('toggles the expanded view', () => {
+      component.toggleExpand()
+      expect(component.isExpanded).toBe(true)
+      component.toggleExpand()
+      expect(component.isExpanded).toBe(false)
+    })
+
+    it('closes the language menu with the panel', () => {
+      component.isLangMenuOpen = true
+      component.close()
+      expect(component.isLangMenuOpen).toBe(false)
+    })
+  })
+
+  describe('language menu outside clicks', () => {
+    beforeEach(() => {
+      component.open()
+      fixture.detectChanges()
+      component.isLangMenuOpen = true
+    })
+
+    it('closes on a click outside the menu', () => {
+      document.body.click()
+      expect(component.isLangMenuOpen).toBe(false)
+    })
+
+    it('stays open on a click inside the menu', () => {
+      fixture.nativeElement.querySelector('.lang-menu-header').click()
+      expect(component.isLangMenuOpen).toBe(true)
+    })
+
+    it('ignores clicks while closed', () => {
+      component.isLangMenuOpen = false
+      component.onDocumentClick({ target: document.body } as any)
+      expect(component.isLangMenuOpen).toBe(false)
+    })
+  })
+
+  it('uses the placeholder of the selected language, or English for one without', () => {
+    expect(component.placeholder).toBe('Ask about schemes, scholarships, eligibility...')
+    component.selectedLanguage = { ...component.languages[0], code: 'xyz' }
+    expect(component.placeholder).toBe('Ask about schemes, scholarships, eligibility...')
+    component.selectedLanguage = component.languages[1]
+    expect(component.placeholder).toBe('योजनाओं, छात्रवृत्ति, पात्रता के बारे में पूछें...')
+  })
+
+  it('sends a suggestion as the query', () => {
+    chatbotSvc.sendMessage.mockReturnValue(of())
+    component.sendSuggestion('What schemes exist?')
+    expect(chatbotSvc.sendMessage).toHaveBeenCalledWith('What schemes exist?', expect.any(Array), 'eng')
+  })
+
+  it('shows the error message for a reply without an answer', fakeAsync(() => {
+    chatbotSvc.sendMessage.mockReturnValue(of({ answer: '' }))
+    component.inputText = 'x'
+    component.sendMessage()
+    flush()
+    expect(component.messages[1]).toEqual(expect.objectContaining({ text: CHATBOT_ERROR_MESSAGE, isError: true }))
+  }))
+
+  it('scrolls the messages to the bottom', fakeAsync(() => {
+    chatbotSvc.sendMessage.mockReturnValue(of())
+    const area: HTMLElement = fixture.nativeElement.querySelector('.chat-body')
+    Object.defineProperty(area, 'scrollHeight', { value: 500, configurable: true })
+    component.inputText = 'x'
+    component.sendMessage()
+
+    tick()
+
+    expect(area.scrollTop).toBe(500)
+  }))
+
+  it('tracks messages by index', () => {
+    expect(component.trackByIndex(3)).toBe(3)
+  })
+
+  describe('copy', () => {
+    const originalClipboard = navigator.clipboard
+
+    afterEach(() => {
+      Object.defineProperty(navigator, 'clipboard', { value: originalClipboard, configurable: true })
+    })
+
+    it('copies the text without bold markers and marks it copied for 2 seconds', fakeAsync(() => {
+      const writeText = jest.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      const message: any = { sender: 'bot', text: 'Use **this** scheme' }
+
+      component.copyMessage(message)
+      flush()
+
+      expect(writeText).toHaveBeenCalledWith('Use this scheme')
+      expect(message.copied).toBe(false)
+    }))
+
+    it('shows the copied state until the timer runs', fakeAsync(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: jest.fn().mockResolvedValue(undefined) }, configurable: true,
+      })
+      const message: any = { sender: 'bot', text: 'a' }
+
+      component.copyMessage(message)
+      tick()
+      expect(message.copied).toBe(true)
+      tick(2000)
+      expect(message.copied).toBe(false)
+    }))
+
+    it('does nothing without clipboard support', () => {
+      Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true })
+      const message: any = { sender: 'bot', text: 'a' }
+
+      component.copyMessage(message)
+
+      expect(message.copied).toBeUndefined()
+    })
+  })
+
+  describe('voice input', () => {
+    let recognition: any
+    let alertSpy: jest.SpyInstance
+
+    beforeEach(() => {
+      recognition = { start: jest.fn(), abort: jest.fn() }
+      ;(window as any).SpeechRecognition = jest.fn(() => recognition)
+      alertSpy = jest.spyOn(window, 'alert').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+      delete (window as any).SpeechRecognition
+      delete (window as any).webkitSpeechRecognition
+      alertSpy.mockRestore()
+    })
+
+    it('alerts when the browser has no speech recognition', () => {
+      delete (window as any).SpeechRecognition
+
+      component.startVoiceInput()
+
+      expect(alertSpy).toHaveBeenCalledWith('Voice recognition is not supported in your browser.')
+    })
+
+    it('listens in the locale of the selected language and fills the input', () => {
+      component.selectedLanguage = component.languages[1]
+      component.startVoiceInput()
+
+      expect(recognition.lang).toBe('hi-IN')
+      expect(recognition.interimResults).toBe(false)
+      expect(recognition.start).toHaveBeenCalled()
+
+      recognition.onstart()
+      expect(component.isListening).toBe(true)
+      recognition.onresult({ results: [[{ transcript: 'scholarship' }]] })
+      expect(component.inputText).toBe('scholarship')
+      recognition.onend()
+      expect(component.isListening).toBe(false)
+    })
+
+    it('uses the webkit prefixed api and en-IN for a language without a locale', () => {
+      delete (window as any).SpeechRecognition
+      ;(window as any).webkitSpeechRecognition = jest.fn(() => recognition)
+      component.selectedLanguage = { ...component.languages[0], code: 'xyz' }
+
+      component.startVoiceInput()
+
+      expect(recognition.lang).toBe('en-IN')
+    })
+
+    it('alerts and stops listening when recognition fails', () => {
+      component.startVoiceInput()
+      recognition.onstart()
+
+      recognition.onerror()
+
+      expect(component.isListening).toBe(false)
+      expect(alertSpy).toHaveBeenCalledWith('Voice recognition failed. Please try again.')
+    })
+
+    it('does not start a second recognition while listening', () => {
+      component.isListening = true
+
+      component.startVoiceInput()
+
+      expect((window as any).SpeechRecognition).not.toHaveBeenCalled()
+    })
+
+    it('aborts recognition on destroy', () => {
+      component.startVoiceInput()
+
+      fixture.destroy()
+
+      expect(recognition.abort).toHaveBeenCalled()
+      expect(recognition.onend).toBeNull()
+      expect(recognition.onerror).toBeNull()
+    })
+  })
+
+  it('stops typing out an answer once destroyed', fakeAsync(() => {
+    chatbotSvc.sendMessage.mockReturnValue(of({ answer: 'one two three' }))
+    component.inputText = 'x'
+    component.sendMessage()
+    const bot = component.messages[1]
+
+    fixture.destroy()
+    flush()
+
+    expect(bot.typing).toBe(true)
+    expect(bot.html).toBe('one')
+  }))
 })

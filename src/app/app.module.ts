@@ -30,7 +30,8 @@ import { AppTelemetryService } from './services/telemetry.service';
 
 export const ENVIRONMENT = new InjectionToken<any>('environment');
 
-const appInitializer = (initSvc: InitService, telemetrySvc: AppTelemetryService) => async () => {
+/** Loads the tenant configuration, then starts telemetry (also when loading failed). Exported for tests. */
+export const appInitializer = (initSvc: InitService, telemetrySvc: AppTelemetryService) => async () => {
   try {
     await initSvc.init()
   } catch (error) {

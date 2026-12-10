@@ -133,17 +133,20 @@ describe('FeatureCardsComponent', () => {
         { title: 'Hidden', active: false },
         { title: 'B', link: '/b', linkType: 'navigate' },
         { title: 'C' },
+        { title: 'D', link: '/d', linkType: '' },
       ];
 
       create(config, false);
 
-      expect(component.cards.map(card => card.title)).toEqual(['A', 'B', 'C']);
+      expect(component.cards.map(card => card.title)).toEqual(['A', 'B', 'C', 'D']);
       expect(component.cards.map(card => card.pageLink)).toEqual([
         { url: '/a', type: 'newTab' },
         { url: '/b', type: 'navigate' },
         null,
+        // an empty link type opens a new tab too
+        { url: '/d', type: 'newTab' },
       ]);
-      expect(component.displayCards.map(item => item.clone)).toEqual([false, false, false]);
+      expect(component.displayCards.map(item => item.clone)).toEqual([false, false, false, false]);
       expect(component.looping).toBe(false);
     });
   });

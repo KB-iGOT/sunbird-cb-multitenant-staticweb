@@ -1,11 +1,11 @@
 <div class="collage-section" [style.background-color]="style.backgroundColor" [style.color]="style.textColor">
   <div class="page-container collage-grid" [class.images-right]="style.imagePosition === 'right'">
     <div class="collage" *ngIf="images.length">
-      <figure *ngFor="let image of images" class="collage-image" [ngClass]="'pos-' + image.position"
-        [class.shape-rounded]="image.rounded">
-        <img class="collage-img" [src]="image.url" [alt]="image.alt || ''" />
+      <figure *ngFor="let photo of images" class="collage-image" [ngClass]="'pos-' + photo.position"
+        [class.shape-rounded]="photo.rounded">
+        <img class="collage-img" [src]="photo.url" [alt]="photo.alt || ''" />
         <!-- caption overlay on hover, as in the default theme gallery -->
-        <figcaption *ngIf="image.caption" class="collage-caption">{{ image.caption }}</figcaption>
+        <figcaption *ngIf="photo.caption" class="collage-caption">{{ photo.caption }}</figcaption>
       </figure>
     </div>
 

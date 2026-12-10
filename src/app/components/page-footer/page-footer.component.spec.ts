@@ -25,6 +25,7 @@ describe('PageFooterComponent', () => {
   it('uses the configured logo, the fallback logo, or none when the logo is off', () => {
     expect(create({ logo: { image: 'footer.svg' } }).logoImage).toBe('footer.svg');
     expect(create({ logo: {} }).logoImage).toBe('fallback.svg');
+    expect(create({ logo: { image: '' } }).logoImage).toBe('fallback.svg');
     expect(create({ logo: { active: false, image: 'footer.svg' } }).logoImage).toBe('');
     expect(create({}).logoImage).toBe('');
   });
@@ -37,6 +38,7 @@ describe('PageFooterComponent', () => {
     expect(component.logoImage).toBe('');
     expect(component.imageStyle).toEqual({});
     expect(component.showImage).toBe(false);
+    expect(component.getAlt).toBe('');
     expect(component.showContact).toBe(false);
     expect(component.copyright).toBe('');
   });
@@ -72,6 +74,43 @@ describe('PageFooterComponent', () => {
         .toBe('center center');
     });
 
+    describe('alt text', () => {
+      it('is the configured alt when the image is active', () => {
+        expect(create({ image: { image: 'strip.png', alt: 'Partner logos' } }).getAlt).toBe('Partner logos');
+        expect(create({ image: { active: true, image: 'strip.png', alt: 'Partner logos' } }).getAlt)
+          .toBe('Partner logos');
+      });
+
+      it('is empty when the image is inactive', () => {
+        expect(create({ image: { active: false, image: 'strip.png', alt: 'Partner logos' } }).getAlt).toBe('');
+      });
+
+      it.each([
+        ['missing', { image: 'strip.png' }],
+        ['empty', { image: 'strip.png', alt: '' }],
+        ['null', { image: 'strip.png', alt: null }],
+      ])('is empty when the alt is %s', (_case, image) => {
+        expect(create({ image }).getAlt).toBe('');
+      });
+
+      it('is empty without an image', () => {
+        expect(create({}).getAlt).toBe('');
+        expect(create({ image: null }).getAlt).toBe('');
+      });
+    });
+
+    it('contains and centres the image when fit and align are empty', () => {
+      expect(create({ image: { image: 'strip.png', height: 60, fit: '', align: '' } }).imageStyle).toEqual({
+        height: '60px',
+        'object-fit': 'contain',
+        'object-position': 'center center',
+      });
+    });
+
+    it.each([0, -10, ''])('keeps its aspect ratio for a height of %p', height => {
+      expect(create({ image: { image: 'strip.png', height } }).imageStyle).toEqual({});
+    });
+
     it('has no style when it is not shown', () => {
       expect(create({ image: { active: false, image: 'strip.png', height: 60 } }).imageStyle).toEqual({});
     });
@@ -86,7 +125,12 @@ describe('PageFooterComponent', () => {
       expect(create({ contact }).showContact).toBe(true);
     });
 
+    it('is shown when one detail is set and the others are empty', () => {
+      expect(create({ contact: { phone: '', email: 'a@b.org', address: '' } }).showContact).toBe(true);
+    });
+
     it('is hidden when inactive or empty', () => {
+      expect(create({ contact: { phone: '', email: '', address: '' } }).showContact).toBe(false);
       expect(create({ contact: { active: false, phone: '123' } }).showContact).toBe(false);
       expect(create({ contact: {} }).showContact).toBe(false);
       expect(create({}).showContact).toBe(false);

@@ -1,3 +1,5 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { TestimonialCarouselComponent } from './testimonial-carousel.component';
 
 describe('TestimonialCarouselComponent', () => {
@@ -57,7 +59,7 @@ describe('TestimonialCarouselComponent', () => {
     expect(component.items.length).toBe(6);
     expect(component.pages.map(page => page.length)).toEqual([4, 2]);
     expect(component.hasPages).toBe(true);
-    expect(component.progress).toBe(50);
+    expect(component.pageIndex).toBe(0);
     expect((globalThis as any).matchMedia).toHaveBeenCalledWith('(max-width: 767.98px)');
     expect(mediaQuery.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
   });
@@ -121,7 +123,6 @@ describe('TestimonialCarouselComponent', () => {
 
     expect(component.items).toEqual([]);
     expect(component.pages).toEqual([]);
-    expect(component.progress).toBe(0);
     expect(component.hasPages).toBe(false);
     expect(component.style).toEqual({});
     expect(component.config).toEqual({});
@@ -138,7 +139,6 @@ describe('TestimonialCarouselComponent', () => {
 
     component.next();
     expect(component.pageIndex).toBe(1);
-    expect(component.progress).toBe((2 / 3) * 100);
     component.prev();
     component.prev();
     expect(component.pageIndex).toBe(2);
@@ -245,8 +245,46 @@ describe('TestimonialCarouselComponent', () => {
       expect(component.initialsOf({ designation: 'officer' } as any)).toBe('O');
     });
 
+    it('uses the designation when the name is empty', () => {
+      expect(component.initialsOf({ name: '', designation: 'chief officer' } as any)).toBe('CO');
+    });
+
     it('is empty without a name or designation', () => {
       expect(component.initialsOf({} as any)).toBe('');
+    });
+  });
+
+  describe('progress bar', () => {
+    let fixture: ComponentFixture<TestimonialCarouselComponent>;
+
+    const render = (sliderConfig?: any): HTMLElement => {
+      TestBed.configureTestingModule({ imports: [TestimonialCarouselComponent, NoopAnimationsModule] });
+      fixture = TestBed.createComponent(TestimonialCarouselComponent);
+      fixture.componentRef.setInput('section', section(9, {}, sliderConfig));
+      fixture.detectChanges();
+      component = fixture.componentInstance;
+      return fixture.nativeElement;
+    };
+
+    afterEach(() => fixture.destroy());
+
+    it('is a native progress element with the current page of all pages', () => {
+      const element = render();
+      const progress = element.querySelector('progress') as HTMLProgressElement;
+
+      expect(element.querySelector('[role="progressbar"]')).toBeNull();
+      expect(progress.max).toBe(3);
+      expect(progress.value).toBe(1);
+      expect(progress.getAttribute('aria-label')).toBe('Page 1 of 3');
+
+      component.next();
+      fixture.detectChanges();
+      expect(progress.value).toBe(2);
+      expect(progress.getAttribute('aria-label')).toBe('Page 2 of 3');
+    });
+
+    it('is hidden when the slider config turns it off', () => {
+      expect(render({ showProgressBar: false }).querySelector('progress')).toBeNull();
     });
   });
 });

@@ -36,4 +36,17 @@ describe('resolveJagoChatbot', () => {
     expect(chatbot.apiUrl).toBe(environment.chatbotApiUrl);
     expect(chatbot.apiKey).toBe(environment.chatbotApiKey);
   });
+
+  it('uses empty strings when neither the form nor the environment sets the api url or key', () => {
+    const { chatbotApiUrl, chatbotApiKey } = environment;
+    environment.chatbotApiUrl = '';
+    environment.chatbotApiKey = '';
+
+    const chatbot = resolveJagoChatbot({ jagochatbot: { enabled: 'true' } });
+
+    environment.chatbotApiUrl = chatbotApiUrl;
+    environment.chatbotApiKey = chatbotApiKey;
+    expect(chatbot.apiUrl).toBe('');
+    expect(chatbot.apiKey).toBe('');
+  });
 });

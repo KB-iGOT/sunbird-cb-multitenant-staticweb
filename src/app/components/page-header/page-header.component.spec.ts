@@ -28,6 +28,12 @@ describe('PageHeaderComponent', () => {
     expect(component.navItems.map(item => item.label)).toEqual(['Home', 'About', 'Help', 'Phone', 'Docs']);
   });
 
+  it('treats an empty navigation type as navigate', () => {
+    create({ navigation: [{ label: 'Home', type: '' }] });
+
+    expect(component.navItems.map(item => item.label)).toEqual(['Home']);
+  });
+
   it('renders an empty header without a configuration', () => {
     create(null);
 
@@ -53,6 +59,11 @@ describe('PageHeaderComponent', () => {
       expect(component.logoLink).toBeNull();
     });
 
+    it('falls back to the fallback logo when the image is empty', () => {
+      expect(create({ logo: { image: '', link: '' } }).logoImage).toBe('fallback.svg');
+      expect(component.logoLink).toBeNull();
+    });
+
     it('is hidden when inactive', () => {
       expect(create({ logo: { active: false, image: 'logo.svg' } }).logoImage).toBe('');
     });
@@ -73,6 +84,12 @@ describe('PageHeaderComponent', () => {
       create({ loginButton: { text: 'Sign in', url: '/login', type: 'newTab' } });
 
       expect(component.loginButton).toEqual(expect.objectContaining({ url: '/login', type: 'newTab' }));
+    });
+
+    it('falls back to the url and navigates when link and type are empty', () => {
+      create({ loginButton: { text: 'Sign in', link: '', url: '/login', type: '' } });
+
+      expect(component.loginButton).toEqual(expect.objectContaining({ url: '/login', type: 'navigate' }));
     });
 
     it('is hidden when inactive or without text', () => {
