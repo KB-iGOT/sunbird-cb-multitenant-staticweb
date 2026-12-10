@@ -1,0 +1,36 @@
+<div class="hero" [style.background-color]="style.backgroundColor" [style.color]="style.textColor"
+  [class.has-wave]="style.bottomShape === 'wave'">
+  <div class="page-container">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <app-section-badge [badge]="section?.badge"></app-section-badge>
+        <h1 *ngIf="section?.titleActive !== false && section?.title" class="hero-title">{{ section?.title }}</h1>
+        <p *ngIf="section?.subtitleActive !== false && section?.subtitle" class="hero-subtitle">{{ section?.subtitle }}</p>
+        <p *ngIf="section?.descriptionActive !== false && section?.description" class="hero-description">
+          {{ section?.description }}
+        </p>
+      </div>
+
+      <div class="hero-slider" *ngIf="sliders.length">
+        <sb-uic-sliders [widgetData]="sliders" [styleData]="sliderStyle"></sb-uic-sliders>
+      </div>
+    </div>
+
+    <!-- Statistics -->
+    <div class="statistics-strip" *ngIf="statistics.length">
+      <div *ngFor="let stat of statistics" class="stat-counter">
+        <div class="stat-value">{{ stat.value }}</div>
+        <div class="stat-label">{{ stat.label }}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wave Shape -->
+  <div class="hero-wave" *ngIf="style.bottomShape === 'wave'">
+    <svg xmlns="http://www.w3.org/2000/svg" class="wave-svg" viewBox="0 0 1600 224" fill="none" preserveAspectRatio="none">
+      <path fill-rule="evenodd" clip-rule="evenodd"
+        d="M0 85.0547C0 85.0547 228.2 199.895 384.1 190.602C540 181.309 633.391 143.004 804.696 162.156C976 181.309 1472.86 132.989 1612.8 0V223.758H0V85.0547Z"
+        [attr.fill]="style.bottomShapeColor || '#FDFDFF'" />
+    </svg>
+  </div>
+</div>

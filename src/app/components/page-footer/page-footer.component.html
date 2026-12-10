@@ -1,0 +1,33 @@
+<footer class="page-footer" [style.background-color]="footer?.styleData?.backgroundColor"
+  [style.color]="footer?.styleData?.textColor" [style.--footer-divider]="footer?.styleData?.dividerColor">
+  <div class="page-container">
+    <div class="footer-top">
+      <img *ngIf="logoImage" class="footer-logo" [src]="logoImage" [alt]="footer?.logo?.alt || companyName"
+        [style.height.px]="footer?.logo?.height" />
+
+      <nav class="footer-links" *ngIf="links.length || socialLinks.length">
+        <a *ngFor="let link of links" [appPageLink]="link" #pl="pageLink">
+          {{ pl.copied ? pl.copiedLabel : link.label }}
+        </a>
+        <a *ngFor="let link of socialLinks" class="social-link" [appPageLink]="link" [attr.aria-label]="link.label">
+          <img *ngIf="link.icon; else socialLabel" [src]="link.icon" alt="" />
+          <ng-template #socialLabel>{{ link.label }}</ng-template>
+        </a>
+      </nav>
+    </div>
+
+    <address class="footer-contact" *ngIf="showContact">
+      <span *ngIf="footer?.contact?.phone">{{ footer?.contact?.phone }}</span>
+      <a *ngIf="footer?.contact?.email" [href]="'mailto:' + footer?.contact?.email">{{ footer?.contact?.email }}</a>
+      <span *ngIf="footer?.contact?.address">{{ footer?.contact?.address }}</span>
+    </address>
+
+    <div class="footer-bottom" *ngIf="copyright">
+      <p class="copyright">{{ copyright }}</p>
+    </div>
+  </div>
+
+  <!-- image strip, same as the default theme footer image -->
+  <img *ngIf="showImage" class="footer-image" [src]="footer?.image?.image"
+    [alt]="getAlt || companyName" [ngStyle]="imageStyle" />
+</footer>

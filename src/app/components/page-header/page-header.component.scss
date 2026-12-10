@@ -1,0 +1,143 @@
+:host {
+  display: block;
+}
+
+.page-header {
+  background-color: #FFFFFF;
+  color: var(--page-heading-color, #1F2A4D);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  position: relative;
+  z-index: 20;
+
+  &.is-sticky {
+    position: sticky;
+    top: 0;
+  }
+}
+
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.header-row {
+  background-color: inherit;
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  min-height: var(--page-header-height, 72px);
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+
+  img {
+    height: 40px;
+    width: auto;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: left center;
+    display: block;
+  }
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--page-primary-color, #1E4BA0);
+  }
+
+  .nav-icon {
+    height: 16px;
+    width: 16px;
+    object-fit: contain;
+  }
+}
+
+.login-button {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 20px;
+  border-radius: 6px;
+  background-color: var(--page-primary-color, #1E4BA0);
+  color: #FFFFFF;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+
+  &:hover {
+    opacity: 0.9;
+  }
+}
+
+.menu-toggle {
+  display: none;
+  flex: 0 0 auto;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 4px;
+}
+
+@media (max-width: 899.98px) {
+  .header-row {
+    gap: 12px;
+  }
+
+  .menu-toggle {
+    display: inline-flex;
+    order: 3;
+  }
+
+  .header-nav {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 8px 24px 16px;
+    background-color: inherit;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.08);
+
+    &.open {
+      display: flex;
+    }
+
+    .nav-link {
+      padding: 12px 0;
+    }
+  }
+
+  .login-button {
+    height: 36px;
+    padding: 0 14px;
+  }
+}

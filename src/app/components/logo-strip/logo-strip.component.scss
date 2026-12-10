@@ -1,0 +1,120 @@
+:host {
+  display: block;
+}
+
+.logo-section {
+  --logo-height: 48px;
+  background-color: var(--page-background-color, #FFFFFF);
+  padding: 64px 0;
+  overflow: hidden;
+}
+
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.section-title {
+  margin: 0 0 40px;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--page-heading-color, #1F2A4D);
+}
+
+.section-description {
+  margin: -24px 0 40px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.image-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  transition: transform 0.3s ease, filter 0.3s ease;
+
+  &:hover {
+    transform: scale(1.05);
+  }
+
+  img {
+    display: block;
+    height: var(--logo-height);
+    width: auto;
+    max-width: 180px;
+    object-fit: contain;
+  }
+}
+
+.grayscale .image-wrapper {
+  filter: grayscale(1);
+
+  &:hover {
+    filter: none;
+  }
+}
+
+/* single row that slides left one logo at a time, as the iGOT landing page partners strip */
+.logo-carousel {
+  width: 100%;
+  overflow: hidden;
+  padding: 8px 0;
+}
+
+.logo-track {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+}
+
+/* equal slots (width set from the component); the logo fills the slot width */
+.logo-slot {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 7.5px each side: 15px gap between neighbouring logos */
+  padding: 0 7.5px;
+  box-sizing: border-box;
+
+  .image-wrapper {
+    width: 100%;
+  }
+
+  img {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    /* keeps tall or square logos from growing too big: at least 100px, or the configured logo height */
+    max-height: max(var(--logo-height), 100px);
+    object-fit: contain;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .logo-section {
+    padding: 48px 0;
+  }
+
+  .section-title {
+    font-size: 22px;
+  }
+
+  .logo-row {
+    justify-content: center;
+    gap: 24px;
+  }
+}

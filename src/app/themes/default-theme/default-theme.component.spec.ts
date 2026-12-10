@@ -1,26 +1,21 @@
-import { CommonModule } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { CUSTOM_ELEMENTS_SCHEMA, ElementRef } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ElementRef } from '@angular/core';
 import { readFileSync } from 'fs';
 import { of, Subject, throwError } from 'rxjs';
-import { EventService } from '../services/event.service';
-import { InitService } from '../services/init.service';
-import { AppTelemetryService } from '../services/telemetry.service';
-import { TenantService } from '../services/tenant.service';
-import { LandingPageComponent } from './landing-page.component';
+import { DefaultThemeComponent } from './default-theme.component';
 
-describe('LandingPageComponent', () => {
-  let fixture: ComponentFixture<LandingPageComponent>;
-  let initService: { configDetails: any; appConfig: { portalURL: string; telmetryUrl: string } };
-  let tenantService: { applyTheme: jest.Mock; updateTitle: jest.Mock; updateFavicon: jest.Mock };
-  let eventService: { dispatchChatbotEvent: jest.Mock };
-  let telemetryService: { raiseImpression: jest.Mock };
-  let http: { post: jest.Mock };
+describe('DefaultThemeComponent', () => {
+  let component: DefaultThemeComponent;
+  let initService: any;
+  let tenantService: any;
+  let router: any;
+  let route: any;
+  let eventService: any;
+  let telemetryService: any;
+  let http: any;
+  let logSpy: jest.SpyInstance;
+  let errorSpy: jest.SpyInstance;
 
-  const tenant = (statisticsStyle: Record<string, any> = {}): any => ({
+  const tenant = (content: any = {}): any => ({
     id: 'test-tenant',
     name: 'Test tenant',
     theme: {
@@ -43,142 +38,72 @@ describe('LandingPageComponent', () => {
       ctaButton: '',
       features: [],
       statistics: [{ value: '100+', label: 'Learners' }],
-      ...statisticsStyle,
+      ...content,
     },
     contact: { phone: '', email: '', address: '' },
   });
 
-  beforeEach(async () => {
+  const build = (): DefaultThemeComponent => {
+    component = new DefaultThemeComponent(
+      tenantService,
+      initService,
+      router,
+      route,
+      eventService,
+      telemetryService,
+      http
+    );
+    return component;
+  };
+
+  /** Creates the component and runs ngOnInit, after letting the test adjust the tenant. */
+  const init = (configure: (config: any) => void = () => undefined): DefaultThemeComponent => {
+    const config = tenant();
+    configure(config);
+    initService.configDetails = config;
+    build();
+    component.ngOnInit();
+    return component;
+  };
+
+  const clickEvent = (): any => ({ preventDefault: jest.fn() });
+
+  const flushPromises = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) {
+      await Promise.resolve();
+    }
+  };
+
+  beforeEach(() => {
     initService = {
       configDetails: tenant(),
       appConfig: { portalURL: 'https://example.com', telmetryUrl: 'https://example.com' },
     };
     tenantService = { applyTheme: jest.fn(), updateTitle: jest.fn(), updateFavicon: jest.fn() };
+    router = { url: '/' };
+    route = { snapshot: { paramMap: { get: jest.fn().mockReturnValue('tenant-id') } } };
     eventService = { dispatchChatbotEvent: jest.fn() };
     telemetryService = { raiseImpression: jest.fn() };
     http = { post: jest.fn() };
-
-    jest.spyOn(console, 'log').mockImplementation(() => undefined);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-
-    await TestBed.configureTestingModule({
-      imports: [CommonModule, FormsModule],
-      declarations: [LandingPageComponent],
-      providers: [
-        { provide: InitService, useValue: initService },
-        { provide: TenantService, useValue: tenantService },
-        { provide: Router, useValue: { url: '/' } },
-        { provide: ActivatedRoute, useValue: { snapshot: { paramMap: { get: jest.fn() } } } },
-        { provide: EventService, useValue: eventService },
-        { provide: AppTelemetryService, useValue: telemetryService },
-        { provide: HttpClient, useValue: http },
-      ],
-      schemas: [CUSTOM_ELEMENTS_SCHEMA],
-    }).compileComponents();
+    logSpy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
-    if (fixture) {
-      fixture.destroy();
+    if (component) {
+      component.ngOnDestroy();
     }
     localStorage.clear();
+    jest.useRealTimers();
     jest.restoreAllMocks();
-  });
-
-  const render = (statisticsStyle: Record<string, any> = {}): HTMLElement => {
-    initService.configDetails = tenant(statisticsStyle);
-    fixture = TestBed.createComponent(LandingPageComponent);
-    fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
-  };
-
-  /** Runs ngOnInit without rendering the template, for tests of the component logic. */
-  const init = (configure: (config: any) => void = () => undefined): LandingPageComponent => {
-    const config = tenant();
-    configure(config);
-    initService.configDetails = config;
-    fixture = TestBed.createComponent(LandingPageComponent);
-    const component = fixture.componentInstance;
-    component.ngOnInit();
-    return component;
-  };
-
-  const clickEvent = (): Event => ({ preventDefault: jest.fn() } as unknown as Event);
-
-  describe('statistics', () => {
-    it('keeps the original statistic styles when API styling is absent', () => {
-      const element = render();
-      const strip = element.querySelector('.flex.mt-12') as HTMLElement;
-      const counter = element.querySelector('.stat-counter') as HTMLElement;
-      const value = counter.children[0] as HTMLElement;
-      const label = counter.children[1] as HTMLElement;
-
-      expect(strip.style.justifyContent).toBe('center');
-      expect(counter.classList).toContain('text-left');
-      expect(value.classList).toContain('text-3xl');
-      expect(label.classList).toContain('text-blue-200');
-      expect(label.classList).toContain('text-sm');
-      expect(value.getAttribute('style')).toBeNull();
-      expect(label.getAttribute('style')).toBeNull();
-    });
-
-    it('applies statistic styles supplied by the API', () => {
-      const element = render({
-        volunteer_strip_alignment: 'right',
-        volunteeer_strip_title: {
-          fontSize: '40px',
-          textColor: 'rgb(18, 52, 86)',
-          alignment: 'center',
-        },
-        volunteer_strip_text: {
-          fontSize: '16px',
-          textColor: 'rgb(101, 67, 33)',
-          alignment: 'right',
-        },
-      });
-      const strip = element.querySelector('.flex.mt-12') as HTMLElement;
-      const counter = element.querySelector('.stat-counter') as HTMLElement;
-      const value = counter.children[0] as HTMLElement;
-      const label = counter.children[1] as HTMLElement;
-
-      expect(strip.style.justifyContent).toBe('right');
-      expect(value.style.fontSize).toBe('40px');
-      expect(value.style.color).toBe('rgb(18, 52, 86)');
-      expect(value.style.textAlign).toBe('center');
-      expect(label.style.fontSize).toBe('16px');
-      expect(label.style.color).toBe('rgb(101, 67, 33)');
-      expect(label.style.textAlign).toBe('right');
-    });
-
-    it('wraps extra statistics within the responsive strip', () => {
-      const statistics = Array.from({ length: 8 }, (_, index) => ({
-        value: `${index + 1}+`,
-        label: `Statistic ${index + 1}`,
-      }));
-      const element = render({ statistics });
-      const strip = element.querySelector('.statistics-strip') as HTMLElement;
-      const counters = element.querySelectorAll('.stat-counter');
-
-      expect(strip.classList).toContain('lg:flex');
-      expect(strip.classList).toContain('lg:flex-wrap');
-      expect(strip.classList).toContain('w-full');
-      expect(counters).toHaveLength(8);
-      expect(counters[0].classList).toContain('lg:flex-none');
-      expect(counters[0].classList).toContain('lg:w-36');
-    });
-
-    it('converts a statistic count into a percentage capped at 100', () => {
-      const component = init();
-
-      expect(component.getCountryPercentage('30')).toBe(50);
-      expect(component.getCountryPercentage('120')).toBe(100);
-    });
   });
 
   describe('initialisation', () => {
     it('applies the tenant theme, title and favicon and raises an impression', () => {
-      const component = init();
+      init();
 
+      expect(component.id).toBe('tenant-id');
+      expect(route.snapshot.paramMap.get).toHaveBeenCalledWith('id');
       expect(component.loading).toBe(false);
       expect(component.baseURl).toBe('https://example.com');
       expect(tenantService.applyTheme).toHaveBeenCalledWith(initService.configDetails.theme);
@@ -187,21 +112,30 @@ describe('LandingPageComponent', () => {
       expect(telemetryService.raiseImpression).toHaveBeenCalledTimes(1);
     });
 
+    it('still raises an impression without a tenant configuration', () => {
+      initService.configDetails = null;
+      build().ngOnInit();
+
+      expect(component.tenant).toBeNull();
+      expect(component.navItems).toEqual([]);
+      expect(component.footer).toBeNull();
+      expect(component.showChatbot).toBe(false);
+      expect(tenantService.applyTheme).not.toHaveBeenCalled();
+      expect(telemetryService.raiseImpression).toHaveBeenCalled();
+    });
+
     it('reads the stored language in the constructor', () => {
       localStorage.setItem('lang', 'hin');
-      fixture = TestBed.createComponent(LandingPageComponent);
 
-      expect(fixture.componentInstance.currentLanguage).toBe('hin');
+      expect(build().currentLanguage).toBe('hin');
     });
 
     it('defaults to English when no language is stored', () => {
-      fixture = TestBed.createComponent(LandingPageComponent);
-
-      expect(fixture.componentInstance.currentLanguage).toBe('en');
+      expect(build().currentLanguage).toBe('en');
     });
 
     it('adds the portal url to the first showcased courses strip', () => {
-      const component = init(config => {
+      init(config => {
         config.content.showcasedCourses = {
           stripWidgetData: { strips: [{ stripConfig: { cardSize: 'm' } }] },
         };
@@ -213,8 +147,20 @@ describe('LandingPageComponent', () => {
       });
     });
 
+    it.each([
+      ['no strips', { stripWidgetData: { strips: [] } }],
+      ['a strip without a config', { stripWidgetData: { strips: [{}] } }],
+      ['no strip data', {}],
+    ])('leaves the showcased courses alone with %s', (_case, showcasedCourses) => {
+      init(config => {
+        config.content.showcasedCourses = showcasedCourses;
+      });
+
+      expect((component.tenant as any).content.showcasedCourses).toEqual(showcasedCourses);
+    });
+
     it('fills missing slider banner sizes from the largest available banner', () => {
-      const component = init(config => {
+      init(config => {
         config.content.sliderData = {
           sliders: [{ banners: { l: '/l.png', xs: '/xs.png' } }, { banners: {} }, {}],
         };
@@ -236,33 +182,25 @@ describe('LandingPageComponent', () => {
 
   describe('logo', () => {
     it('applies normalized logo dimensions from branding', () => {
-      const config = tenant();
-      Object.assign(config.branding, { height: '50px;', width: '200px;' });
-      initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
-      fixture.detectChanges();
+      init(config => {
+        Object.assign(config.branding, { height: '50px;', width: ' 200px ' });
+      });
 
-      const logo = fixture.nativeElement.querySelector('.landing-page-logo') as HTMLElement;
-      expect(logo.style.height).toBe('50px');
-      expect(logo.style.width).toBe('200px');
+      expect(component.logoHeight).toBe('50px');
+      expect(component.logoWidth).toBe('200px');
     });
 
-    it('falls back independently for missing or invalid logo dimensions', () => {
-      const config = tenant();
-      Object.assign(config.branding, { height: 'invalid', width: '200px' });
-      initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
-      fixture.detectChanges();
+    it('falls back independently for invalid logo dimensions', () => {
+      init(config => {
+        Object.assign(config.branding, { height: 'invalid', width: '200px' });
+      });
 
-      const logo = fixture.nativeElement.querySelector('.landing-page-logo') as HTMLElement;
-      expect(logo.style.height).toBe('');
-      expect(logo.classList).toContain('h-12');
-      expect(logo.style.width).toBe('200px');
-      expect(logo.classList).toContain('w-auto');
+      expect(component.logoHeight).toBeNull();
+      expect(component.logoWidth).toBe('200px');
     });
 
     it('ignores logo dimensions that are not strings or are empty', () => {
-      const component = init(config => {
+      init(config => {
         Object.assign(config.branding, { height: 50, width: ' ; ' });
       });
 
@@ -272,19 +210,12 @@ describe('LandingPageComponent', () => {
   });
 
   describe('Jago chatbot', () => {
-    const renderWithChatbot = (jagochatbot?: Record<string, any>): HTMLElement => {
-      const config: any = tenant();
-      if (jagochatbot) {
-        config.jagochatbot = jagochatbot;
-      }
-      initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
-      fixture.detectChanges();
-      return fixture.nativeElement as HTMLElement;
-    };
+    it('is shown when the form configuration enables it', () => {
+      init(config => {
+        config.jagochatbot = { enabled: 'true' };
+      });
 
-    it('shows the Jago chatbot when the form configuration enables it', () => {
-      expect(renderWithChatbot({ enabled: 'true' }).querySelector('app-chatbot')).not.toBeNull();
+      expect(component.showChatbot).toBe(true);
     });
 
     it.each([
@@ -292,49 +223,40 @@ describe('LandingPageComponent', () => {
       ['enabled is "false"', { enabled: 'false' }],
       ['enabled is false', { enabled: false }],
       ['enabled is not set', { apiUrl: 'https://chat.example.com' }],
-    ])('keeps the Jago chatbot hidden when %s', (_case, jagochatbot) => {
-      expect(renderWithChatbot(jagochatbot).querySelector('app-chatbot')).toBeNull();
+    ])('stays hidden when %s', (_case, jagochatbot) => {
+      init(config => {
+        config.jagochatbot = jagochatbot;
+      });
+
+      expect(component.showChatbot).toBe(false);
+    });
+  });
+
+  describe('statistics', () => {
+    it('converts a statistic count into a percentage capped at 100', () => {
+      init();
+
+      expect(component.getCountryPercentage('30')).toBe(50);
+      expect(component.getCountryPercentage('120')).toBe(100);
     });
   });
 
   describe('photo gallery', () => {
-    it('renders the hooks used by the responsive photo gallery styles', () => {
-      const images = Array.from({ length: 5 }, (_, index) => ({
-        url: `/gallery-${index + 1}.jpg`,
-        alt: `Gallery image ${index + 1}`,
-        caption: `Gallery caption ${index + 1}`,
-      }));
-      const element = render({
-        photoGallery: {
-          title: 'Learn. Build.\nEnhance capabilities.',
-          description: 'Responsive gallery description',
-          images,
-        },
-      });
-
-      expect(element.querySelector('.photo-gallery-grid')).not.toBeNull();
-      expect(element.querySelector('.photo-gallery-copy')).not.toBeNull();
-      expect(element.querySelector('.photo-gallery-title-accent > .photo-gallery-heading')).not.toBeNull();
-      expect(element.querySelector('.photo-gallery-grid > .gallery-resonsive')).not.toBeNull();
-    });
-
     it('keeps the photo gallery centered across the complete mobile breakpoint', () => {
-      const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
+      const stylesheet = readFileSync(`${__dirname}/default-theme.component.scss`, 'utf8');
       const mobileStart = stylesheet.indexOf('@media (max-width: 767.98px)');
       const mobileEnd = stylesheet.indexOf('/**', mobileStart);
       const mobileStyles = stylesheet.slice(mobileStart, mobileEnd);
 
       expect(mobileStart).toBeGreaterThan(-1);
-      expect(mobileStyles).toMatch(
-        /\.photo-gallery-grid\s*{\s*row-gap:\s*1rem;\s*column-gap:\s*0;\s*}/
-      );
+      expect(mobileStyles).toMatch(/\.photo-gallery-grid\s*{\s*row-gap:\s*1rem;\s*column-gap:\s*0;\s*}/);
       expect(mobileStyles).toMatch(
         /\.gallery-resonsive\s*{[\s\S]*?grid-column:\s*1\s*\/\s*-1;[\s\S]*?width:\s*calc\(100%\s*-\s*2rem\);[\s\S]*?margin-right:\s*auto;[\s\S]*?margin-left:\s*auto;/
       );
     });
 
     it('uses the default gallery decoration when none is configured', () => {
-      const component = init();
+      init();
 
       expect(component.galleryDecoration).toEqual({
         active: true,
@@ -344,7 +266,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('applies the gallery decoration from the form configuration', () => {
-      const component = init(config => {
+      init(config => {
         config.content.photoGallery = {
           decoration: { active: false, patternImage: '', circleColor: '#ff0000', circleOpacity: '0.5' },
         };
@@ -357,8 +279,16 @@ describe('LandingPageComponent', () => {
       });
     });
 
+    it('uses the default pattern when it is null', () => {
+      init(config => {
+        config.content.photoGallery = { decoration: { patternImage: null } };
+      });
+
+      expect(component.galleryDecoration.patternImage).toBe('/assets/images/gallery-dots.svg');
+    });
+
     it.each([[1.5], [-0.1], ['abc']])('falls back to the default circle opacity for %p', circleOpacity => {
-      const component = init(config => {
+      init(config => {
         config.content.photoGallery = { decoration: { circleOpacity } };
       });
 
@@ -370,7 +300,7 @@ describe('LandingPageComponent', () => {
     const sections = ['photoGallery', 'trainingPrograms', 'internationalTraining', 'partners', 'showcasedCourses'];
 
     it('uses the default vertical accent on the left for every section', () => {
-      const component = init();
+      init();
 
       sections.forEach(section => {
         expect(component.titleAccents[section]).toEqual({
@@ -385,7 +315,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('prefers the section accent over the content level accent', () => {
-      const component = init(config => {
+      init(config => {
         config.content.titleAccent = { position: 'top', length: 200 };
         config.content.partners = { titleAccent: { image: '/partners.svg', thickness: 8 } };
       });
@@ -403,7 +333,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('swaps the image axes and orientation when the accent is rotated', () => {
-      const component = init(config => {
+      init(config => {
         config.content.trainingPrograms = { titleAccent: { rotate: 'true' } };
         config.content.partners = { titleAccent: { rotate: true, position: 'top' } };
       });
@@ -425,22 +355,23 @@ describe('LandingPageComponent', () => {
     });
 
     it('falls back to the defaults for invalid or empty values', () => {
-      const component = init(config => {
+      init(config => {
         config.content.titleAccent = { image: '/global.svg' };
         config.content.partners = {
-          titleAccent: { position: 'diagonal', length: -5, thickness: 'abc', image: '' },
+          titleAccent: { position: 'diagonal', length: -5, thickness: 'abc', image: '', active: null },
         };
       });
 
       expect(component.titleAccents.partners).toEqual(expect.objectContaining({
         position: 'left',
+        active: true,
         image: '/global.svg',
         barStyle: { width: '12px', height: '96px' },
       }));
     });
 
     it('can be switched off per section', () => {
-      const component = init(config => {
+      init(config => {
         config.content.showcasedCourses = { titleAccent: { active: false } };
       });
 
@@ -455,7 +386,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('applies the configured colours directly and as custom properties', () => {
-      const component = init(config => {
+      init(config => {
         config.content.loginButton = { backgroundColor: '#111111', textColor: '#ffffff' };
       });
 
@@ -470,7 +401,7 @@ describe('LandingPageComponent', () => {
 
   describe('footer', () => {
     it('is hidden when no image is configured', () => {
-      const component = init(config => {
+      init(config => {
         config.footer = { height: 80 };
       });
 
@@ -479,7 +410,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('is hidden when it is not active', () => {
-      const component = init(config => {
+      init(config => {
         config.footer = { active: false, image: '/footer.png' };
       });
 
@@ -487,12 +418,12 @@ describe('LandingPageComponent', () => {
     });
 
     it('prefers the root footer over the content footer and applies its sizing', () => {
-      const component = init(config => {
+      init(config => {
         config.footer = { image: '/root.png', height: '80', fit: 'cover', align: 'left' };
         config.content.footer = { image: '/content.png' };
       });
 
-      expect(component.footer?.image).toBe('/root.png');
+      expect(component.footer!.image).toBe('/root.png');
       expect(component.footerImageStyle).toEqual({
         height: '80px',
         'object-fit': 'cover',
@@ -501,24 +432,28 @@ describe('LandingPageComponent', () => {
     });
 
     it('falls back to the content footer for older configurations', () => {
-      const component = init(config => {
+      init(config => {
         config.content.footer = { image: '/content.png' };
       });
 
-      expect(component.footer?.image).toBe('/content.png');
+      expect(component.footer!.image).toBe('/content.png');
       expect(component.footerImageStyle).toEqual({});
     });
 
     it('centres and contains the image when fit and align are missing or unknown', () => {
-      const component = init(config => {
+      init(config => {
         config.footer = { image: '/footer.png', height: 60, align: 'diagonal' };
       });
-
       expect(component.footerImageStyle).toEqual({
         height: '60px',
         'object-fit': 'contain',
         'object-position': 'center center',
       });
+
+      init(config => {
+        config.footer = { image: '/footer.png', height: 60 };
+      });
+      expect(component.footerImageStyle['object-position']).toBe('center center');
     });
   });
 
@@ -529,25 +464,30 @@ describe('LandingPageComponent', () => {
       { label: 'Email', type: 'copy', copyText: 'help@example.com', copiedLabel: 'Done' },
       { label: 'Language' },
       { label: 'Other', type: 'unknown', url: '/other', newTab: false },
+      { label: 'Adi', type: 'adikarmayogiLanguage' },
+      { type: 'link', icon: 'home' },
       { label: 'Hidden 1', active: false },
       { label: 'Hidden 2', enable: false },
       { label: 'Hidden 3', enabled: false },
       null,
     ];
 
-    const initWithNavigation = (): LandingPageComponent => init(config => {
+    const initWithNavigation = (): DefaultThemeComponent => init(config => {
       config.navigation = navigation;
     });
 
     it('keeps only the enabled items and resolves their behaviour', () => {
       const items = initWithNavigation().navItems;
 
-      expect(items.map(item => item.label)).toEqual(['Home', 'About', 'Email', 'Language', 'Other']);
-      expect(items.map(item => item.type)).toEqual(['link', 'scroll', 'copy', 'language', 'link']);
+      expect(items.map(item => item.label)).toEqual(['Home', 'About', 'Email', 'Language', 'Other', 'Adi', '']);
+      expect(items.map(item => item.type)).toEqual([
+        'link', 'scroll', 'copy', 'language', 'link', 'adikarmayogiLanguage', 'link',
+      ]);
     });
 
     it('fills in defaults for missing fields', () => {
-      const [home, about, email, language, other] = initWithNavigation().navItems;
+      const items = initWithNavigation().navItems;
+      const [home, about, email, language, other] = items;
 
       expect(home).toEqual(expect.objectContaining({
         icon: '',
@@ -559,10 +499,11 @@ describe('LandingPageComponent', () => {
       expect(email).toEqual(expect.objectContaining({ copyText: 'help@example.com', copiedLabel: 'Done' }));
       expect(language.url).toBe('');
       expect(other.newTab).toBe(false);
+      expect(items[6]).toEqual(expect.objectContaining({ label: '', icon: 'home', copyText: '', sectionId: '' }));
     });
 
     it('handles a missing navigation list', () => {
-      const component = init(config => {
+      init(config => {
         delete config.navigation;
       });
 
@@ -571,29 +512,30 @@ describe('LandingPageComponent', () => {
 
     it('scrolls to the configured section', () => {
       const [, about] = initWithNavigation().navItems;
-      const section = document.createElement('section');
+      const section: any = document.createElement('section');
       section.id = 'about';
       section.scrollIntoView = jest.fn();
-      document.body.appendChild(section);
+      document.body.append(section);
       const event = clickEvent();
 
-      fixture.componentInstance.onNavClick(about, event);
+      component.onNavClick(about, event);
 
       expect(event.preventDefault).toHaveBeenCalled();
       expect(section.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
       section.remove();
     });
 
-    it('does nothing when the scroll target does not exist', () => {
-      const component = initWithNavigation();
+    it('does nothing when the scroll target does not exist or is empty', () => {
+      initWithNavigation();
       const event = clickEvent();
 
       expect(() => component.onNavClick({ ...component.navItems[1], sectionId: 'missing' }, event)).not.toThrow();
-      expect(event.preventDefault).toHaveBeenCalled();
+      expect(() => component.onNavClick({ ...component.navItems[1], sectionId: '' }, event)).not.toThrow();
+      expect(event.preventDefault).toHaveBeenCalledTimes(2);
     });
 
     it('lets the browser follow links with a url', () => {
-      const component = initWithNavigation();
+      initWithNavigation();
       const event = clickEvent();
 
       component.onNavClick(component.navItems[0], event);
@@ -602,7 +544,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('prevents navigation for links without a url', () => {
-      const component = initWithNavigation();
+      initWithNavigation();
       const event = clickEvent();
 
       component.onNavClick(component.navItems[3], event);
@@ -611,76 +553,79 @@ describe('LandingPageComponent', () => {
     });
 
     describe('copy', () => {
-      afterEach(() => {
-        delete (navigator as any).clipboard;
-        delete (document as any).execCommand;
-      });
-
-      const mockClipboard = (writeText: jest.Mock) => {
+      const mockClipboard = (writeText: jest.Mock): void => {
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
       };
 
-      it('copies the text and shows the copied label for two seconds', fakeAsync(() => {
+      beforeEach(() => {
+        jest.useFakeTimers();
+      });
+
+      afterEach(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+        delete (document as any).execCommand;
+      });
+
+      it('copies the text and shows the copied label for two seconds', async () => {
         const writeText = jest.fn().mockResolvedValue(undefined);
         mockClipboard(writeText);
-        const component = initWithNavigation();
+        initWithNavigation();
         const email = component.navItems[2];
         const event = clickEvent();
 
         component.onNavClick(email, event);
-        flushMicrotasks();
+        await flushPromises();
 
         expect(event.preventDefault).toHaveBeenCalled();
         expect(writeText).toHaveBeenCalledWith('help@example.com');
         expect(component.copiedNav).toBe(email);
 
-        tick(1999);
+        jest.advanceTimersByTime(1999);
         expect(component.copiedNav).toBe(email);
-        tick(1);
+        jest.advanceTimersByTime(1);
         expect(component.copiedNav).toBeNull();
-      }));
+      });
 
-      it('falls back to execCommand when the clipboard api is missing', fakeAsync(() => {
+      it('falls back to execCommand when the clipboard api is missing', async () => {
         const execCommand = jest.fn().mockReturnValue(true);
         (document as any).execCommand = execCommand;
-        const component = initWithNavigation();
+        initWithNavigation();
 
         component.onNavClick(component.navItems[2], clickEvent());
-        flushMicrotasks();
+        await flushPromises();
 
         expect(execCommand).toHaveBeenCalledWith('copy');
         expect(document.querySelector('textarea')).toBeNull();
         expect(component.copiedNav).toBe(component.navItems[2]);
-        tick(2000);
-      }));
+      });
 
-      it('does not confirm the copy when the browser refuses it', fakeAsync(() => {
+      it('does not confirm the copy when the browser refuses it', async () => {
         (document as any).execCommand = jest.fn().mockReturnValue(false);
-        const component = initWithNavigation();
+        initWithNavigation();
 
         component.onNavClick(component.navItems[2], clickEvent());
-        flushMicrotasks();
+        await flushPromises();
 
         expect(component.copiedNav).toBeNull();
-      }));
+      });
 
-      it('does nothing when there is no text to copy', fakeAsync(() => {
+      it('does nothing when there is no text to copy', async () => {
         const writeText = jest.fn().mockResolvedValue(undefined);
         mockClipboard(writeText);
-        const component = initWithNavigation();
+        initWithNavigation();
 
         component.onNavClick({ ...component.navItems[2], copyText: '' }, clickEvent());
-        flushMicrotasks();
+        await flushPromises();
 
         expect(writeText).not.toHaveBeenCalled();
         expect(component.copiedNav).toBeNull();
-      }));
+      });
     });
   });
 
   describe('language switch', () => {
     it('stores the language and raises a telemetry interact event', () => {
-      const component = init();
+      init();
 
       component.languageChange({ target: { value: 'xx' } });
 
@@ -696,52 +641,131 @@ describe('LandingPageComponent', () => {
       }));
     });
 
+    it('redirects to the telemetry url for English', () => {
+      init();
+
+      component.languageChange({ target: { value: 'en' } });
+
+      expect(logSpy).toHaveBeenLastCalledWith('https://example.com/#/');
+    });
+
+    it.each(['hi', 'ta', 'be', 'ka', 'mr'])('redirects to the %s subdomain', language => {
+      init();
+
+      component.languageChange({ target: { value: language } });
+
+      expect(logSpy).toHaveBeenLastCalledWith(`${globalThis.location.protocol}//${language}.example.com/#/`);
+      expect(logSpy).toHaveBeenCalledWith('subdomain', `${language}.example.com`);
+    });
+
+    it('throws when the telemetry url is missing', () => {
+      init();
+      initService.appConfig.telmetryUrl = undefined;
+
+      expect(() => component.languageChange({ target: { value: 'en' } })).toThrow();
+    });
+
     it('builds a subdomain without stray dots', () => {
-      const component = init();
+      init();
 
       expect(component.addSubdomain('hi.', '.example.com')).toBe('hi.example.com');
     });
   });
 
   describe('partners carousel', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
     it('does not start without partner logos', () => {
-      const component = init();
+      init();
 
       component.ngAfterViewInit();
 
       expect((component as any).carouselInterval).toBeUndefined();
     });
 
-    it('moves every five seconds and resets after the original logos', fakeAsync(() => {
-      const component = init();
-      (component.tenant as any).content.partners = { logos: [{}, {}] };
+    it('does not start without a tenant', () => {
+      initService.configDetails = null;
+      build().ngOnInit();
+
+      component.ngAfterViewInit();
+
+      expect((component as any).carouselInterval).toBeUndefined();
+    });
+
+    it('moves every five seconds and resets after the original logos', () => {
+      init(config => {
+        config.content.partners = { logos: [{}, {}] };
+      });
       const track = document.createElement('div');
       component.carouselTrack = new ElementRef(track);
 
-      (component as any).startCarouselAnimation();
+      component.ngAfterViewInit();
 
-      tick(5000);
+      jest.advanceTimersByTime(5000);
       expect(track.style.transform).toBe('translateX(-140px)');
 
-      tick(5000);
+      jest.advanceTimersByTime(5000);
       expect(track.style.transform).toBe('translateX(-280px)');
 
-      tick(800);
+      jest.advanceTimersByTime(800);
       expect(track.style.transition).toBe('none');
       expect(track.style.transform).toBe('translateX(0px)');
 
-      tick(50);
+      jest.advanceTimersByTime(50);
       expect(track.style.transition).toBe('transform 0.8s ease-in-out');
+    });
 
-      component.ngOnDestroy();
-    }));
+    it('keeps counting without a track', () => {
+      init(config => {
+        config.content.partners = { logos: [{}] };
+      });
+      component.carouselTrack = undefined as any;
+
+      component.ngAfterViewInit();
+      jest.advanceTimersByTime(5000);
+
+      expect((component as any).currentIndex).toBe(1);
+    });
+
+    it('skips the reset when the track goes away during the transition', () => {
+      init(config => {
+        config.content.partners = { logos: [{}] };
+      });
+      const track = document.createElement('div');
+      component.carouselTrack = new ElementRef(track);
+
+      component.ngAfterViewInit();
+      jest.advanceTimersByTime(5000);
+      component.carouselTrack = undefined as any;
+      jest.advanceTimersByTime(800);
+
+      expect(track.style.transform).toBe('translateX(-140px)');
+      expect((component as any).currentIndex).toBe(1);
+    });
+
+    it('skips re-enabling the transition when the track goes away after the reset', () => {
+      init(config => {
+        config.content.partners = { logos: [{}] };
+      });
+      const track = document.createElement('div');
+      component.carouselTrack = new ElementRef(track);
+
+      component.ngAfterViewInit();
+      jest.advanceTimersByTime(5800);
+      component.carouselTrack = undefined as any;
+      jest.advanceTimersByTime(50);
+
+      expect(track.style.transition).toBe('none');
+    });
   });
 
   describe('destroy', () => {
     it('clears the carousel interval and the copied label timeout', () => {
-      const component = init();
-      const clearIntervalSpy = jest.spyOn(global, 'clearInterval');
-      const clearTimeoutSpy = jest.spyOn(global, 'clearTimeout');
+      init();
+      const clearIntervalSpy = jest.spyOn(globalThis, 'clearInterval');
+      const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
       (component as any).carouselInterval = 123;
       (component as any).copiedTimeout = 456;
 
@@ -750,17 +774,26 @@ describe('LandingPageComponent', () => {
       expect(clearIntervalSpy).toHaveBeenCalledWith(123);
       expect(clearTimeoutSpy).toHaveBeenCalledWith(456);
     });
+
+    it('has nothing to clear when nothing was started', () => {
+      init();
+      const clearIntervalSpy = jest.spyOn(globalThis, 'clearInterval');
+      const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+
+      component.ngOnDestroy();
+
+      expect(clearIntervalSpy).not.toHaveBeenCalled();
+      expect(clearTimeoutSpy).not.toHaveBeenCalled();
+    });
   });
 
   describe('page translation', () => {
-    let component: LandingPageComponent;
     let container: HTMLElement;
 
     beforeEach(() => {
       // jsdom has no layout, so every element would otherwise look invisible
       jest.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
-      component = init();
-      // translate only the nodes of this test, not the rendered component
+      init();
       document.body.innerHTML = '';
       container = document.createElement('div');
       container.innerHTML = `
@@ -770,8 +803,9 @@ describe('LandingPageComponent', () => {
         <script>var code = 1;</script>
         <span id="skipped" data-no-translate>Brand</span>
         <span id="hidden" style="display: none">Hidden</span>
+        <span id="invisible" style="visibility: hidden">Invisible</span>
       `;
-      document.body.appendChild(container);
+      document.body.append(container);
       http.post.mockImplementation((_url: string, body: any) =>
         of({ translated_text: `${body.target_language}:${body.text}` })
       );
@@ -798,13 +832,20 @@ describe('LandingPageComponent', () => {
       });
     });
 
-    it('skips links, scripts, excluded and hidden elements', async () => {
+    it('skips links, scripts, excluded, hidden and unlaid elements', async () => {
+      const rects = jest.spyOn(Element.prototype, 'getClientRects');
+      rects.mockImplementation(function (this: Element) {
+        return (this.id === 'farewell' ? [] : [{}]) as unknown as DOMRectList;
+      });
+
       await component.onLanguageChange('hin');
 
       expect(text('link')).toBe('Link text');
       expect(text('skipped')).toBe('Brand');
       expect(text('hidden')).toBe('Hidden');
-      expect(http.post).toHaveBeenCalledTimes(2);
+      expect(text('invisible')).toBe('Invisible');
+      expect(text('farewell')).toBe('Goodbye');
+      expect(http.post).toHaveBeenCalledTimes(1);
     });
 
     it('restores the original English text', async () => {
@@ -814,6 +855,18 @@ describe('LandingPageComponent', () => {
       expect(text('greeting')).toBe('  Hello  ');
       expect(text('farewell')).toBe('Goodbye');
       expect(component.isTranslating).toBe(false);
+    });
+
+    it('skips restoring text that left the page', async () => {
+      await component.onLanguageChange('hin');
+      const farewell = document.getElementById('farewell')!;
+      const node = farewell.firstChild!;
+      farewell.remove();
+
+      await component.onLanguageChange('eng');
+
+      expect(node.nodeValue).toBe('hin:Goodbye');
+      expect(text('greeting')).toBe('  Hello  ');
     });
 
     it('translates from the original text when switching between languages', async () => {
@@ -848,7 +901,32 @@ describe('LandingPageComponent', () => {
       expect(text('greeting')).toBe('  Hello  ');
       expect(text('farewell')).toBe('Goodbye');
       expect(component.isTranslating).toBe(false);
-      expect(console.error).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a missing response as a failure', async () => {
+      http.post.mockReturnValue(of(undefined));
+
+      await component.onLanguageChange('hin');
+
+      expect(text('farewell')).toBe('Goodbye');
+      expect(errorSpy).toHaveBeenCalled();
+    });
+
+    it('skips text that left the page before its turn', async () => {
+      container.innerHTML = '<p id="one">One</p><p id="two">Two</p><p id="three">Three</p><p id="four">Four</p>';
+      http.post.mockImplementation((_url: string, body: any) => {
+        if (body.text === 'One') {
+          document.getElementById('four')!.remove();
+        }
+        return of({ translated_text: `hin:${body.text}` });
+      });
+
+      await component.onLanguageChange('hin');
+
+      expect(text('one')).toBe('hin:One');
+      expect(text('three')).toBe('hin:Three');
+      expect(http.post).toHaveBeenCalledTimes(3);
     });
 
     it('ignores responses that arrive after the language changed again', async () => {

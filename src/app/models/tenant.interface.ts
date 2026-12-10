@@ -293,6 +293,8 @@ export interface ResolvedJagoChatbot {
 export interface TenantConfig {
   id: string;
   name: string;
+  /** Landing page theme name from the api. A missing or unknown name loads the default theme. */
+  themeName?: string;
   appConfig?: Partial<TenantAppConfig>;
   theme: TenantTheme;
   branding: TenantBranding;

@@ -4,14 +4,14 @@
 
 <div *ngIf="!loading && tenant" class="min-h-screen overflow-hidden" [ngClass]="tenant?.theme?.themeName">
   <!-- Header/Navigation -->
-  <header class="landing-page-header bg-white shadow-sm container-balanced">
+  <header class="default-theme-header bg-white shadow-sm container-balanced">
     <div class=" mx-auto">
       <div class="flex justify-between items-center py-4">
-        <div class="landing-page-logo-wrapper flex items-center">
+        <div class="default-theme-logo-wrapper flex items-center">
           <!-- <img [src]="tenant.branding.logo" [alt]="tenant.branding.companyName + ' Logo'" class="h-12 w-auto mr-4" />
           <h1 class="text-xl font-bold text-gray-800">{{ tenant.branding.companyName }}</h1> -->
           <img src="{{tenant?.branding?.logo}}" [alt]="tenant.branding.companyName + ' Logo'"
-            class="landing-page-logo h-12 w-auto" [style.height]="logoHeight" [style.width]="logoWidth" />
+            class="default-theme-logo h-12 w-auto" [style.height]="logoHeight" [style.width]="logoWidth" />
         </div>
       </div>
     </div>
@@ -28,7 +28,7 @@
     </div>
     <div class="navs flex justify-end items-center px-4 pb-6 gap-8 translate-z-1">
       <!-- navigation items come from the form configuration -> navigation -->
-      <nav class="landing-page-nav flex space-x-8">
+      <nav class="default-theme-nav flex space-x-8">
         <ng-container *ngFor="let nav of navItems">
           <!-- type 'link': opens the configured url, in a new tab unless the config says otherwise -->
           <a *ngIf="nav.type === 'link'" [href]="nav.url || '#'"
