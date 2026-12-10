@@ -142,6 +142,33 @@ describe('InitService', () => {
     })
   })
 
+  describe('page sub type', () => {
+    const subTypeFor = async (pathname: string, hostname: string): Promise<string> => {
+      jest.spyOn(window, 'location', 'get').mockReturnValue({ pathname, hostname } as Location)
+      http.post.mockReturnValue(formResponse({}))
+
+      await service.init()
+
+      return http.post.mock.calls[0][1].request.subType
+    }
+
+    it('is the first path segment', async () => {
+      expect(await subTypeFor('/experience/about', 'acme.example.org')).toBe('experience')
+    })
+
+    it('is the subdomain when the path has no segment', async () => {
+      expect(await subTypeFor('/', 'acme.example.org')).toBe('acme')
+    })
+
+    it.each([
+      ['localhost', 'localhost'],
+      ['www', 'www.example.org'],
+      ['an empty host', ''],
+    ])('falls back to adikarmayogi on %s', async (_case, hostname) => {
+      expect(await subTypeFor('/', hostname)).toBe('adikarmayogi')
+    })
+  })
+
   describe('configuration fallbacks', () => {
     it('loads the tenant file when the form api fails', async () => {
       http.post.mockReturnValue(throwError(new Error('form api down')))

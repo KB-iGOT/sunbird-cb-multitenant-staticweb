@@ -95,19 +95,19 @@ export class InitService {
   }
 
   private getSubTypeFromUrl(): string {
-    // const id = window.location.pathname.split('/').filter(Boolean)[0]
-    // if (id) {
-    //   return id
-    // }
+    const id = window.location.pathname.split('/').filter(Boolean)[0]
+    if (id) {
+      return id
+    }
 
-    // const hostname = window.location.hostname
-    // const subdomain = hostname.split('.')[0]
-    // if (subdomain && subdomain !== 'localhost' && subdomain !== 'www') {
-    //   return subdomain
-    // }
+    const hostname = window.location.hostname
+    const subdomain = hostname.split('.')[0]
+    if (subdomain && subdomain !== 'localhost' && subdomain !== 'www') {
+      return subdomain
+    }
 
     // Fallback when there is neither a tenant id path segment nor a subdomain
-    return 'experience'
+    return 'adikarmayogi'
   }
 
   private async setConfiDetails(configDetails: any = null): Promise<any> {
