@@ -1,0 +1,14 @@
+<ng-container [ngSwitch]="themeName">
+  <ng-container *ngSwitchCase="'default'" [ngTemplateOutlet]="defaultTheme"></ng-container>
+  <ng-container *ngSwitchCase="'dpi'" [ngTemplateOutlet]="dpiTheme"></ng-container>
+  <ng-container *ngSwitchDefault [ngTemplateOutlet]="defaultTheme"></ng-container>
+</ng-container>
+
+<!-- One template per theme; add a case above when a new theme is added. -->
+<ng-template #defaultTheme>
+  <app-default-theme></app-default-theme>
+</ng-template>
+
+<ng-template #dpiTheme>
+  <app-dpi-theme></app-dpi-theme>
+</ng-template>

@@ -1540,6 +1540,100 @@ ngx-guided-tour {
   }
 }
 
+// Sliders widget controls (hero banner + default theme hero). The widget draws
+// dark arrows (#1b2133) and dark dots (#0006) that clash on the dark hero, and
+// for `arrowsPlacement: 'bottom-right'` it positions the arrows and the dots
+// independently, so the dots run underneath the arrows. The widget's styles are
+// emulated-encapsulated: every compound selector gets a `[_ngcontent-…]`
+// attribute, which counts like a class towards specificity.
+sb-uic-sliders {
+  // Arrows: white outline + thin white chevron instead of the heavy ❮ ❯ glyphs.
+  .navigation .prev,
+  .navigation .next {
+    box-sizing: border-box;
+    border: 1.5px solid #FFFFFF;
+    color: #FFFFFF;
+    font-size: 0; // hides the glyph; the chevron is drawn below
+    text-decoration: none;
+
+    &::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-top: 2px solid #FFFFFF;
+      border-right: 2px solid #FFFFFF;
+    }
+  }
+
+  .navigation .prev::before {
+    transform: translateX(2px) rotate(-135deg);
+  }
+
+  .navigation .next::before {
+    transform: translateX(-2px) rotate(45deg);
+  }
+
+  // Dots: white, active one stays the orange pill. The widget's dot rules carry
+  // an encapsulation attribute per compound selector
+  // (`.banner-meta[_ngcontent] .dots-container[_ngcontent] .dot[_ngcontent]`
+  // = 0,6,0; `.dot.active` = 0,7,0), so plain selectors here can't outrank them
+  // and !important is required. `:not(.active)` keeps the inactive colour off
+  // the active dot, so the two rules never compete.
+  .banner-container .banner-meta .dots-container .dot:not(.active) {
+    background-color: #FFFFFF99 !important;
+  }
+
+  .banner-container .banner-meta .dots-container .dot.active {
+    background-color: #F3962F !important;
+  }
+
+  // bottom-right: lay out "[prev] • • • [next]" as one row under the image.
+  // The navigation wrapper is flattened so prev/next become flex items of the
+  // container and can be ordered around the dots.
+  .banner-container:has(> .navigation.bottom-right) {
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    align-items: center;
+    justify-content: flex-end;
+    column-gap: 8px;
+
+    > .banner-overlay {
+      flex: 0 0 100%; // the image fills the first row
+    }
+
+    > .navigation {
+      display: contents;
+    }
+
+    .navigation .prev,
+    .navigation .next,
+    > .banner-meta {
+      position: static;
+      transform: none;
+      margin: 8px 0 0;
+    }
+
+    .navigation .prev {
+      order: 1;
+    }
+
+    > .banner-meta {
+      order: 2;
+      padding: 0;
+      border-radius: 0;
+    }
+
+    .navigation .next {
+      order: 3;
+    }
+
+    > .banner-meta .dots-container {
+      padding: 0;
+    }
+  }
+}
+
 .translated-content {
   font-family: 'Noto Sans Ol Chiki', sans-serif !important;
 }

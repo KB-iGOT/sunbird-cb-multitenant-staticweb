@@ -1,0 +1,56 @@
+<div class="cards-section" [style.background-color]="style.backgroundColor"
+  [style.--card-background]="style.cardBackgroundColor"
+  [style.--card-columns]="columns" [style.--card-columns-mobile]="responsiveColumns">
+  <div class="page-container">
+    <div class="section-head">
+      <app-section-badge [badge]="section?.badge"></app-section-badge>
+      <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+      <p *ngIf="section?.descriptionActive !== false && section?.description" class="section-description">
+        {{ section?.description }}
+      </p>
+    </div>
+
+    <!-- Scroller: cards in one row, scrolled with the arrows (or by swiping) -->
+    <div class="cards-scroller" *ngIf="cards.length">
+      <button type="button" class="scroll-btn" [class.is-hidden]="!canScrollLeft"
+        [attr.aria-hidden]="canScrollLeft ? null : true" [attr.tabindex]="canScrollLeft ? null : -1"
+        (click)="scroll(-1)" aria-label="Scroll left">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 18 9 12 15 6"></polyline>
+        </svg>
+      </button>
+
+      <div class="cards-track" #scrollTrack (scroll)="onTrackScroll()">
+        <!-- while looping, the copies before and after the middle one are hidden from screen readers -->
+        <ng-container *ngFor="let item of displayCards">
+          <a *ngIf="item.card.pageLink; else plainCard" class="feature-card is-link" [appPageLink]="item.card.pageLink"
+            [attr.aria-hidden]="item.clone ? true : null" [attr.tabindex]="item.clone ? -1 : null">
+            <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: item.card }"></ng-container>
+          </a>
+          <ng-template #plainCard>
+            <div class="feature-card" [attr.aria-hidden]="item.clone ? true : null">
+              <ng-container *ngTemplateOutlet="cardBody; context: { $implicit: item.card }"></ng-container>
+            </div>
+          </ng-template>
+        </ng-container>
+      </div>
+
+      <button type="button" class="scroll-btn" [class.is-hidden]="!canScrollRight"
+        [attr.aria-hidden]="canScrollRight ? null : true" [attr.tabindex]="canScrollRight ? null : -1"
+        (click)="scroll(1)" aria-label="Scroll right">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="9 18 15 12 9 6"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<ng-template #cardBody let-card>
+  <h3 class="card-title" *ngIf="card.title">{{ card.title }}</h3>
+  <!-- `image` and `icon` are both urls; `image` wins when both are set -->
+  <img *ngIf="card.image || card.icon" class="card-image" [src]="card.image || card.icon" alt="" />
+  <p class="card-description" *ngIf="card.description">{{ card.description }}</p>
+</ng-template>

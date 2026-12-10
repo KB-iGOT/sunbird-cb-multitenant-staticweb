@@ -6,14 +6,14 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { readFileSync } from 'fs';
 import { of, Subject, throwError } from 'rxjs';
-import { EventService } from '../services/event.service';
-import { InitService } from '../services/init.service';
-import { AppTelemetryService } from '../services/telemetry.service';
-import { TenantService } from '../services/tenant.service';
-import { LandingPageComponent } from './landing-page.component';
+import { EventService } from '../../services/event.service';
+import { InitService } from '../../services/init.service';
+import { AppTelemetryService } from '../../services/telemetry.service';
+import { TenantService } from '../../services/tenant.service';
+import { DefaultThemeComponent } from './default-theme.component';
 
-describe('LandingPageComponent', () => {
-  let fixture: ComponentFixture<LandingPageComponent>;
+describe('DefaultThemeComponent', () => {
+  let fixture: ComponentFixture<DefaultThemeComponent>;
   let initService: { configDetails: any; appConfig: { portalURL: string; telmetryUrl: string } };
   let tenantService: { applyTheme: jest.Mock; updateTitle: jest.Mock; updateFavicon: jest.Mock };
   let eventService: { dispatchChatbotEvent: jest.Mock };
@@ -63,7 +63,7 @@ describe('LandingPageComponent', () => {
 
     await TestBed.configureTestingModule({
       imports: [CommonModule, FormsModule],
-      declarations: [LandingPageComponent],
+      declarations: [DefaultThemeComponent],
       providers: [
         { provide: InitService, useValue: initService },
         { provide: TenantService, useValue: tenantService },
@@ -87,17 +87,17 @@ describe('LandingPageComponent', () => {
 
   const render = (statisticsStyle: Record<string, any> = {}): HTMLElement => {
     initService.configDetails = tenant(statisticsStyle);
-    fixture = TestBed.createComponent(LandingPageComponent);
+    fixture = TestBed.createComponent(DefaultThemeComponent);
     fixture.detectChanges();
     return fixture.nativeElement as HTMLElement;
   };
 
   /** Runs ngOnInit without rendering the template, for tests of the component logic. */
-  const init = (configure: (config: any) => void = () => undefined): LandingPageComponent => {
+  const init = (configure: (config: any) => void = () => undefined): DefaultThemeComponent => {
     const config = tenant();
     configure(config);
     initService.configDetails = config;
-    fixture = TestBed.createComponent(LandingPageComponent);
+    fixture = TestBed.createComponent(DefaultThemeComponent);
     const component = fixture.componentInstance;
     component.ngOnInit();
     return component;
@@ -189,13 +189,13 @@ describe('LandingPageComponent', () => {
 
     it('reads the stored language in the constructor', () => {
       localStorage.setItem('lang', 'hin');
-      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture = TestBed.createComponent(DefaultThemeComponent);
 
       expect(fixture.componentInstance.currentLanguage).toBe('hin');
     });
 
     it('defaults to English when no language is stored', () => {
-      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture = TestBed.createComponent(DefaultThemeComponent);
 
       expect(fixture.componentInstance.currentLanguage).toBe('en');
     });
@@ -239,10 +239,10 @@ describe('LandingPageComponent', () => {
       const config = tenant();
       Object.assign(config.branding, { height: '50px;', width: '200px;' });
       initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture = TestBed.createComponent(DefaultThemeComponent);
       fixture.detectChanges();
 
-      const logo = fixture.nativeElement.querySelector('.landing-page-logo') as HTMLElement;
+      const logo = fixture.nativeElement.querySelector('.default-theme-logo') as HTMLElement;
       expect(logo.style.height).toBe('50px');
       expect(logo.style.width).toBe('200px');
     });
@@ -251,10 +251,10 @@ describe('LandingPageComponent', () => {
       const config = tenant();
       Object.assign(config.branding, { height: 'invalid', width: '200px' });
       initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture = TestBed.createComponent(DefaultThemeComponent);
       fixture.detectChanges();
 
-      const logo = fixture.nativeElement.querySelector('.landing-page-logo') as HTMLElement;
+      const logo = fixture.nativeElement.querySelector('.default-theme-logo') as HTMLElement;
       expect(logo.style.height).toBe('');
       expect(logo.classList).toContain('h-12');
       expect(logo.style.width).toBe('200px');
@@ -278,7 +278,7 @@ describe('LandingPageComponent', () => {
         config.jagochatbot = jagochatbot;
       }
       initService.configDetails = config;
-      fixture = TestBed.createComponent(LandingPageComponent);
+      fixture = TestBed.createComponent(DefaultThemeComponent);
       fixture.detectChanges();
       return fixture.nativeElement as HTMLElement;
     };
@@ -319,7 +319,7 @@ describe('LandingPageComponent', () => {
     });
 
     it('keeps the photo gallery centered across the complete mobile breakpoint', () => {
-      const stylesheet = readFileSync(`${__dirname}/landing-page.component.scss`, 'utf8');
+      const stylesheet = readFileSync(`${__dirname}/default-theme.component.scss`, 'utf8');
       const mobileStart = stylesheet.indexOf('@media (max-width: 767.98px)');
       const mobileEnd = stylesheet.indexOf('/**', mobileStart);
       const mobileStyles = stylesheet.slice(mobileStart, mobileEnd);
@@ -535,7 +535,7 @@ describe('LandingPageComponent', () => {
       null,
     ];
 
-    const initWithNavigation = (): LandingPageComponent => init(config => {
+    const initWithNavigation = (): DefaultThemeComponent => init(config => {
       config.navigation = navigation;
     });
 
@@ -753,7 +753,7 @@ describe('LandingPageComponent', () => {
   });
 
   describe('page translation', () => {
-    let component: LandingPageComponent;
+    let component: DefaultThemeComponent;
     let container: HTMLElement;
 
     beforeEach(() => {

@@ -1,0 +1,106 @@
+:host {
+  display: block;
+}
+
+.logo-section {
+  --logo-height: 48px;
+  background-color: var(--page-background-color, #FFFFFF);
+  padding: 64px 0;
+  overflow: hidden;
+}
+
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.section-title {
+  margin: 0 0 40px;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--page-heading-color, #1F2A4D);
+}
+
+.section-description {
+  margin: -24px 0 40px;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.logo-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.image-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  transition: transform 0.3s ease, filter 0.3s ease;
+
+  &:hover {
+    transform: scale(1.05);
+  }
+
+  img {
+    display: block;
+    height: var(--logo-height);
+    width: auto;
+    max-width: 180px;
+    object-fit: contain;
+  }
+}
+
+.grayscale .image-wrapper {
+  filter: grayscale(1);
+
+  &:hover {
+    filter: none;
+  }
+}
+
+/* looping carousel, from the default theme partners strip */
+.partner-carousel-container {
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  padding: 20px 0;
+
+  .provider {
+    display: flex;
+    will-change: transform;
+    padding: 0 20px;
+    transition: transform 0.8s ease-in-out;
+  }
+
+  .image-wrapper {
+    width: 100px;
+    margin: 0 20px;
+
+    img {
+      width: 100px;
+      max-width: 100px;
+    }
+  }
+}
+
+@media (max-width: 767.98px) {
+  .logo-section {
+    padding: 48px 0;
+  }
+
+  .section-title {
+    font-size: 22px;
+  }
+
+  .logo-row {
+    justify-content: center;
+    gap: 24px;
+  }
+}

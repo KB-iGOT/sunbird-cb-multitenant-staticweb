@@ -1,5 +1,5 @@
 import { Component, OnInit, ViewEncapsulation, AfterViewInit, ElementRef, ViewChild, OnDestroy } from '@angular/core';
-import { TenantService } from '../services/tenant.service';
+import { TenantService } from '../../services/tenant.service';
 import {
   ResolvedGalleryDecoration,
   ResolvedNavItem,
@@ -10,23 +10,23 @@ import {
   TenantLoginButton,
   TenantNavigation,
   TenantNavigationType,
-} from '../models/tenant.interface';
-import { InitService } from '../services/init.service';
+} from '../../models/tenant.interface';
+import { InitService } from '../../services/init.service';
 import { ActivatedRoute, Router } from '@angular/router';
-import { WsEvents } from '../services/events';
-import { EventService } from '../services/event.service';
-import { AppTelemetryService } from '../services/telemetry.service';
-import { LANGUAGES } from '../constant/app.constant';
-import { resolveJagoChatbot } from '../chatbot/chatbot.config';
+import { WsEvents } from '../../services/events';
+import { EventService } from '../../services/event.service';
+import { AppTelemetryService } from '../../services/telemetry.service';
+import { LANGUAGES } from '../../constant/app.constant';
+import { resolveJagoChatbot } from '../../chatbot/chatbot.config';
 import { HttpClient } from '@angular/common/http';
 import { timeout } from 'rxjs/operators';
 @Component({
-  selector: 'app-landing-page',
-  templateUrl: './landing-page.component.html',
-  styleUrls: ['./landing-page.component.scss'],
+  selector: 'app-default-theme',
+  templateUrl: './default-theme.component.html',
+  styleUrls: ['./default-theme.component.scss'],
   encapsulation: ViewEncapsulation.None,
 })
-export class LandingPageComponent implements OnInit, AfterViewInit, OnDestroy {
+export class DefaultThemeComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Sections that render an accent image along with their title */
   private static readonly ACCENT_SECTIONS = [
     'photoGallery',
@@ -216,8 +216,8 @@ private readonly EXCLUDED_TAGS: string[] = [
     const navigation: TenantNavigation[] = (this.tenant && this.tenant.navigation) || [];
     console.log('navigation--', navigation)
     this.navItems = navigation
-      .filter(nav => nav && LandingPageComponent.isNavEnabled(nav))
-      .map(nav => LandingPageComponent.buildNavItem(nav));
+      .filter(nav => nav && DefaultThemeComponent.isNavEnabled(nav))
+      .map(nav => DefaultThemeComponent.buildNavItem(nav));
   }
 
   /** The form configuration has used `active`, `enable` and `enabled` for the same flag. */
@@ -230,14 +230,14 @@ private readonly EXCLUDED_TAGS: string[] = [
     return {
       label: nav.label || '',
       icon: nav.icon || '',
-      type: LandingPageComponent.resolveNavType(nav),
+      type: DefaultThemeComponent.resolveNavType(nav),
       url,
       newTab: nav.newTab !== false,
       // `url` is the fallback so an item that only carries the url still scrolls;
       // both '#section' and 'section' are accepted
       sectionId: (nav.sectionId || url).replace(/^#/, ''),
       copyText: nav.copyText || nav.label || url,
-      copiedLabel: nav.copiedLabel || LandingPageComponent.DEFAULT_COPIED_LABEL,
+      copiedLabel: nav.copiedLabel || DefaultThemeComponent.DEFAULT_COPIED_LABEL,
     };
   }
 
@@ -245,7 +245,7 @@ private readonly EXCLUDED_TAGS: string[] = [
   private static resolveNavType(nav: TenantNavigation): TenantNavigationType {
     // matched case-insensitively, but the canonical spelling is returned since the template compares it exactly
     const type = String(nav.type || '').toLowerCase();
-    const known = LandingPageComponent.NAV_TYPES.find(t => t.toLowerCase() === type);
+    const known = DefaultThemeComponent.NAV_TYPES.find(t => t.toLowerCase() === type);
     if (known) {
       return known;
     }
@@ -256,7 +256,7 @@ private readonly EXCLUDED_TAGS: string[] = [
   onNavClick(item: ResolvedNavItem, event: Event): void {
     if (item.type === 'scroll') {
       event.preventDefault();
-      LandingPageComponent.scrollToSection(item.sectionId);
+      DefaultThemeComponent.scrollToSection(item.sectionId);
     } else if (item.type === 'copy') {
       event.preventDefault();
       this.copyNavText(item);
@@ -277,13 +277,13 @@ private readonly EXCLUDED_TAGS: string[] = [
     if (!item.copyText) {
       return;
     }
-    LandingPageComponent.writeToClipboard(item.copyText)
+    DefaultThemeComponent.writeToClipboard(item.copyText)
       .then(() => {
         this.copiedNav = item;
         clearTimeout(this.copiedTimeout);
         this.copiedTimeout = setTimeout(() => {
           this.copiedNav = null;
-        }, LandingPageComponent.COPIED_FEEDBACK_MS);
+        }, DefaultThemeComponent.COPIED_FEEDBACK_MS);
       })
       .catch(() => {
         // nothing to confirm when the browser refuses the clipboard
@@ -321,7 +321,7 @@ private readonly EXCLUDED_TAGS: string[] = [
    */
   private resolveTitleAccents(): void {
     const content: any = (this.tenant && this.tenant.content) || {};
-    LandingPageComponent.ACCENT_SECTIONS.forEach(section => {
+    DefaultThemeComponent.ACCENT_SECTIONS.forEach(section => {
       const sectionConfig = content[section];
       this.titleAccents[section] = this.buildTitleAccent(
         content.titleAccent,
@@ -348,8 +348,8 @@ private readonly EXCLUDED_TAGS: string[] = [
 
     const position: 'left' | 'top' = pick('position') === 'top' ? 'top' : 'left';
     const rotate = pick('rotate') === true || pick('rotate') === 'true';
-    const length = size('length', LandingPageComponent.DEFAULT_ACCENT_LENGTH);
-    const thickness = size('thickness', LandingPageComponent.DEFAULT_ACCENT_THICKNESS);
+    const length = size('length', DefaultThemeComponent.DEFAULT_ACCENT_LENGTH);
+    const thickness = size('thickness', DefaultThemeComponent.DEFAULT_ACCENT_THICKNESS);
 
     // The box runs along the title: tall & thin for 'left', wide & thin for 'top'.
     const barWidth = position === 'top' ? length : thickness;
@@ -365,8 +365,8 @@ private readonly EXCLUDED_TAGS: string[] = [
       rotate,
       active: pick('active') !== false,
       image: pick('image') || (wantsHorizontalImage
-        ? LandingPageComponent.DEFAULT_ACCENT_IMAGE.horizontal
-        : LandingPageComponent.DEFAULT_ACCENT_IMAGE.vertical),
+        ? DefaultThemeComponent.DEFAULT_ACCENT_IMAGE.horizontal
+        : DefaultThemeComponent.DEFAULT_ACCENT_IMAGE.vertical),
       barStyle: { width: `${barWidth}px`, height: `${barHeight}px` },
       imageStyle: { width: `${imageWidth}px`, height: `${imageHeight}px` },
     };
@@ -398,7 +398,7 @@ private readonly EXCLUDED_TAGS: string[] = [
     const content: any = (this.tenant && this.tenant.content) || {};
     const photoGallery: any = content.photoGallery || {};
     const decoration: TenantGalleryDecoration = photoGallery.decoration || {};
-    const defaults = LandingPageComponent.DEFAULT_GALLERY_DECORATION;
+    const defaults = DefaultThemeComponent.DEFAULT_GALLERY_DECORATION;
     const opacity = Number(decoration.circleOpacity);
 
     this.galleryDecoration = {
@@ -421,7 +421,7 @@ private readonly EXCLUDED_TAGS: string[] = [
     // configurations keep it under `content`.
     const footer: TenantFooter = tenant.footer || content.footer || {};
     this.footer = footer.active !== false && footer.image ? footer : null;
-    this.footerImageStyle = this.footer ? LandingPageComponent.buildFooterImageStyle(footer) : {};
+    this.footerImageStyle = this.footer ? DefaultThemeComponent.buildFooterImageStyle(footer) : {};
   }
 
   /**
@@ -434,8 +434,8 @@ private readonly EXCLUDED_TAGS: string[] = [
     if (!(height > 0)) {
       return {};
     }
-    const align = LandingPageComponent.FOOTER_ALIGN[footer.align || 'center']
-      || LandingPageComponent.FOOTER_ALIGN.center;
+    const align = DefaultThemeComponent.FOOTER_ALIGN[footer.align || 'center']
+      || DefaultThemeComponent.FOOTER_ALIGN.center;
     return {
       height: `${height}px`,
       'object-fit': footer.fit || 'contain',

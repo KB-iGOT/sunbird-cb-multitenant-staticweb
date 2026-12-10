@@ -1,0 +1,31 @@
+<header class="page-header" [class.is-sticky]="header?.sticky"
+  [style.background-color]="header?.styleData?.backgroundColor" [style.color]="header?.styleData?.textColor">
+  <div class="page-container header-row">
+    <ng-container *ngIf="logoImage">
+      <a *ngIf="logoLink; else plainLogo" class="header-logo" [appPageLink]="logoLink">
+        <img [src]="logoImage" [alt]="header?.logo?.alt || companyName" [style.height.px]="header?.logo?.height" />
+      </a>
+      <ng-template #plainLogo>
+        <span class="header-logo">
+          <img [src]="logoImage" [alt]="header?.logo?.alt || companyName" [style.height.px]="header?.logo?.height" />
+        </span>
+      </ng-template>
+    </ng-container>
+
+    <button *ngIf="navItems.length" type="button" class="menu-toggle" (click)="toggleMenu()"
+      [attr.aria-expanded]="menuOpen" aria-label="Toggle navigation">
+      <mat-icon>{{ menuOpen ? 'close' : 'menu' }}</mat-icon>
+    </button>
+
+    <nav class="header-nav" [class.open]="menuOpen">
+      <a *ngFor="let nav of navItems" class="nav-link" [appPageLink]="nav" #pl="pageLink" (click)="closeMenu()">
+        <img *ngIf="nav.icon" class="nav-icon" [src]="nav.icon" alt="" />
+        {{ pl.copied ? pl.copiedLabel : nav.label }}
+      </a>
+    </nav>
+
+    <a *ngIf="loginButton" class="login-button" [appPageLink]="loginButton" [ngStyle]="loginButtonStyle">
+      {{ loginButton.text }}
+    </a>
+  </div>
+</header>

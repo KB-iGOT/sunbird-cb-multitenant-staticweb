@@ -1,0 +1,22 @@
+<div class="timeline-section" [style.background-color]="style.backgroundColor"
+  [style.--connector-color]="style.connectorColor" [style.--step-label-color]="style.stepLabelColor"
+  [style.--card-background]="style.cardBackgroundColor">
+  <div class="page-container">
+    <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+    <p *ngIf="section?.descriptionActive !== false && section?.description" class="section-description">
+      {{ section?.description }}
+    </p>
+
+    <ol class="steps" *ngIf="steps.length" [style.--step-count]="steps.length">
+      <li *ngFor="let step of steps" class="step-card">
+        <span class="step-icon"><img *ngIf="step.icon" [src]="step.icon" alt="" /></span>
+        <span class="step-label" *ngIf="step.stepLabel">{{ step.stepLabel }}</span>
+        <h3 class="step-title" *ngIf="step.title">{{ step.title }}</h3>
+        <p class="step-subtitle" *ngIf="step.subtitle">{{ step.subtitle }}</p>
+        <ul class="step-points" *ngIf="step.points?.length">
+          <li *ngFor="let point of step.points">{{ point.text }}</li>
+        </ul>
+      </li>
+    </ol>
+  </div>
+</div>

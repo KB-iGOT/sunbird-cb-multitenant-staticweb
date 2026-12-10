@@ -1,0 +1,36 @@
+<div class="logo-section" [style.background-color]="style.backgroundColor" [class.grayscale]="style.grayscale"
+  [style.--logo-height]="logoHeight + 'px'">
+  <div class="page-container">
+    <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+    <p *ngIf="section?.descriptionActive !== false && section?.description" class="section-description">
+      {{ section?.description }}
+    </p>
+
+    <div class="logo-row" *ngIf="!scrolling && logos.length">
+      <ng-container *ngFor="let logo of logos">
+        <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
+      </ng-container>
+    </div>
+  </div>
+
+  <div class="partner-carousel-container" *ngIf="scrolling">
+    <div class="provider" #carouselTrack>
+      <ng-container *ngFor="let logo of logos">
+        <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
+      </ng-container>
+      <!-- Clone the same items for seamless loop -->
+      <ng-container *ngFor="let logo of logos">
+        <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
+      </ng-container>
+    </div>
+  </div>
+</div>
+
+<ng-template #logoItem let-logo>
+  <a *ngIf="logo.pageLink; else plainLogo" class="image-wrapper" [appPageLink]="logo.pageLink" [attr.title]="logo.name">
+    <img [src]="logo.image" [alt]="logo.alt || logo.name || ''" />
+  </a>
+  <ng-template #plainLogo>
+    <span class="image-wrapper"><img [src]="logo.image" [alt]="logo.alt || logo.name || ''" /></span>
+  </ng-template>
+</ng-template>

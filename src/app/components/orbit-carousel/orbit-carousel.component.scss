@@ -1,0 +1,302 @@
+:host {
+  display: block;
+}
+
+.orbit-section {
+  --orbit-color: #F3962F12;
+  --orbit-line-color: #F3962F52;
+  --orbit-active-color: var(--page-primary-color, #1E4BA0);
+  /* item label colours (Figma) */
+  --orbit-label-color: #4A5266;
+  --orbit-label-active-color: #1B4CA1;
+  background-color: var(--page-background-color, #FFFFFF);
+  color: var(--page-text-color, #333333);
+  padding: 72px 0;
+}
+
+.page-container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.section-title {
+  margin: 0 0 40px;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--page-heading-color, #1F2A4D);
+}
+
+.section-description {
+  margin: -24px 0 40px;
+  line-height: 1.6;
+}
+
+.orbit-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
+}
+
+/*
+ * The orbit is one disc that holds everything: the items' ring (68%), a filled
+ * inner disc (45%) and the white centre (29%). The items' ring is kept well
+ * inside the disc so the icons and their labels never spill over its edge.
+ */
+.orbit {
+  --orbit-icon-size: 64px;
+
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 50%;
+  background-color: var(--orbit-color);
+}
+
+.orbit-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1.5px solid var(--orbit-line-color);
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+
+  /* items sit on the outer ring: 68% = 2 x ITEM_RING_RADIUS */
+  &.outer {
+    width: 68%;
+    height: 68%;
+  }
+
+  /* filled band between the items' ring and the centre */
+  &.inner {
+    width: 45%;
+    height: 45%;
+    background-color: rgba(247, 195, 138, 0.18);
+  }
+}
+
+.orbit-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 29%;
+  height: 29%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background-color: #FFFFFF;
+  border: 2px solid var(--orbit-line-color);
+  box-shadow: 0 4px 16px rgba(240, 149, 30, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  img {
+    width: 62%;
+    height: 62%;
+    object-fit: contain;
+  }
+}
+
+.orbit-item {
+  font-family: inherit;
+  position: absolute;
+  /* centre the icon (not the whole button) on the ring point */
+  transform: translate(-50%, calc(var(--orbit-icon-size) / -2));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 140px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  z-index: 1;
+}
+
+.orbit-icon {
+  width: var(--orbit-icon-size);
+  height: var(--orbit-icon-size);
+  flex: 0 0 auto;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #F1F3F7;
+  color: var(--orbit-active-color);
+  box-shadow: 0 4px 12px rgba(12, 31, 69, 0.1);
+  transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease, box-shadow 0.3s ease;
+
+  img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    transition: filter 0.3s ease;
+  }
+}
+
+.orbit-label {
+  /* font family is inherited from the page theme (Noto Sans) */
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: normal;
+  color: var(--orbit-label-color);
+  text-align: center;
+  transition: color 0.3s ease;
+  /* long labels stop at two lines */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.orbit-item.active,
+.orbit-item:hover {
+  .orbit-icon {
+    background-color: var(--orbit-active-color);
+    color: #FFFFFF;
+
+    /* shows a single colour icon in white on the filled circle */
+    img {
+      filter: brightness(0) invert(1);
+    }
+  }
+}
+
+.orbit-item.active {
+  .orbit-icon {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 6px rgba(12, 31, 69, 0.12), 0 6px 16px rgba(12, 31, 69, 0.2);
+  }
+
+  .orbit-label {
+    color: var(--orbit-label-active-color);
+  }
+}
+
+.orbit-detail {
+  border-left: 1px solid #E2E6EE;
+  padding: 24px 0 24px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.detail-icon {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.detail-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--orbit-active-color);
+}
+
+.detail-description {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  min-height: 72px;
+}
+
+.detail-controls {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background-color: #D5D9E2;
+  cursor: pointer;
+  transition: width 0.3s ease, background-color 0.3s ease;
+
+  &.active {
+    width: 24px;
+    background-color: var(--page-highlight-color, #F7931E);
+  }
+}
+
+.navs {
+  display: flex;
+  gap: 12px;
+}
+
+.nav-button {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid #D5D9E2;
+  background-color: #FFFFFF;
+  color: var(--page-heading-color, #1F2A4D);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--orbit-active-color);
+  }
+}
+
+@media (max-width: 1023.98px) {
+  .orbit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .orbit-detail {
+    border-left: none;
+    border-top: 1px solid #E2E6EE;
+    padding: 24px 0 0;
+  }
+}
+
+@media (max-width: 767.98px) {
+  .orbit-section {
+    padding: 48px 0;
+  }
+
+  .section-title {
+    font-size: 24px;
+  }
+
+  .orbit {
+    --orbit-icon-size: 44px;
+    max-width: 340px;
+  }
+
+  .orbit-item {
+    width: 92px;
+    gap: 4px;
+  }
+
+  .orbit-icon img {
+    width: 20px;
+    height: 20px;
+  }
+
+  .orbit-label {
+    font-size: 10px;
+  }
+}

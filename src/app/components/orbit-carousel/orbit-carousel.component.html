@@ -1,0 +1,49 @@
+<div class="orbit-section" [style.background-color]="style.backgroundColor"
+  [style.--orbit-color]="style.orbitColor" [style.--orbit-line-color]="style.orbitLineColor"
+  [style.--orbit-active-color]="style.activeItemColor">
+  <div class="page-container">
+    <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+    <p *ngIf="section?.descriptionActive !== false && section?.description" class="section-description">
+      {{ section?.description }}
+    </p>
+
+    <div class="orbit-grid" (mouseenter)="stopAutoPlay()" (mouseleave)="startAutoPlay()">
+      <div class="orbit" *ngIf="items.length">
+        <div class="orbit-ring outer"></div>
+        <div class="orbit-ring inner"></div>
+        <div class="orbit-center" *ngIf="data.centerImage?.active !== false && data.centerImage?.image">
+          <img [src]="data.centerImage?.image" [alt]="data.centerImage?.alt || ''" />
+        </div>
+
+        <button *ngFor="let item of items; let i = index" type="button" class="orbit-item"
+          [class.active]="i === activeIndex" [style.left.%]="item.left" [style.top.%]="item.top"
+          (click)="select(i)" [attr.aria-pressed]="i === activeIndex" [attr.aria-label]="item.label || item.title">
+          <span class="orbit-icon"><img *ngIf="item.icon" [src]="item.icon" alt="" /></span>
+          <span class="orbit-label">{{ item.label || item.title }}</span>
+        </button>
+      </div>
+
+      <div class="orbit-detail" *ngIf="activeItem" aria-live="polite">
+        <img class="detail-icon" *ngIf="activeItem.icon" [src]="activeItem.icon" alt="" />
+        <h3 class="detail-title">{{ activeItem.title || activeItem.label }}</h3>
+        <p class="detail-description">{{ activeItem.description }}</p>
+
+        <div class="detail-controls" *ngIf="showDots || showNavs">
+          <div class="dots" *ngIf="showDots">
+            <button *ngFor="let item of items; let i = index" type="button" class="dot"
+              [class.active]="i === activeIndex" (click)="select(i)"
+              [attr.aria-label]="'Show ' + (item.label || item.title)"></button>
+          </div>
+          <div class="navs" *ngIf="showNavs">
+            <button type="button" class="nav-button" (click)="prev()" aria-label="Previous">
+              <mat-icon>chevron_left</mat-icon>
+            </button>
+            <button type="button" class="nav-button" (click)="next()" aria-label="Next">
+              <mat-icon>chevron_right</mat-icon>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,26 @@
+<div class="collage-section" [style.background-color]="style.backgroundColor" [style.color]="style.textColor">
+  <div class="page-container collage-grid" [class.images-right]="style.imagePosition === 'right'">
+    <div class="collage" *ngIf="images.length">
+      <figure *ngFor="let image of images" class="collage-image" [ngClass]="'pos-' + image.position"
+        [class.shape-rounded]="image.rounded">
+        <img class="collage-img" [src]="image.url" [alt]="image.alt || ''" />
+        <!-- caption overlay on hover, as in the default theme gallery -->
+        <figcaption *ngIf="image.caption" class="collage-caption">{{ image.caption }}</figcaption>
+      </figure>
+    </div>
+
+    <div class="collage-copy">
+      <app-section-badge [badge]="section?.badge"></app-section-badge>
+      <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+      <p *ngIf="section?.subtitleActive !== false && section?.subtitle" class="section-subtitle">{{ section?.subtitle }}</p>
+      <p *ngIf="section?.descriptionActive !== false && section?.description">{{ section?.description }}</p>
+      <p *ngFor="let paragraph of paragraphs">{{ paragraph.text }}</p>
+      <p *ngIf="highlight" class="highlight-text">{{ highlight.text }}</p>
+
+      <a *ngIf="showCta" [href]="data.ctaLink" target="_blank" rel="noopener noreferrer" class="custom-program-btn">
+        <span>{{ data.ctaText }}</span>
+        <img *ngIf="data.ctaIcon" class="icon" [src]="data.ctaIcon" alt="" />
+      </a>
+    </div>
+  </div>
+</div>

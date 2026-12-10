@@ -1,0 +1,155 @@
+import { Directive, HostBinding, HostListener, Input, OnChanges, OnDestroy } from '@angular/core';
+import { InitService } from '../../services/init.service';
+import { PageLink } from '../../models/page-config.interface';
+
+const DEFAULT_COPIED_LABEL = 'Copied!';
+/** How long the 'Copied!' label replaces the link label */
+const COPIED_FEEDBACK_MS = 2000;
+const ABSOLUTE_URL = /^([a-z][a-z\d+.-]*:|\/\/)/i;
+
+/** A block is shown unless the configuration sets `active: false`. */
+export function isActive(item: { active?: boolean } | null | undefined): boolean {
+  return !!item && item.active !== false;
+}
+
+/** Smooth scrolls to the element with this id, with or without a leading '#'. */
+export function scrollToSection(sectionId: string | null | undefined): void {
+  const id = (sectionId || '').replace(/^#/, '');
+  const section = id ? document.getElementById(id) : null;
+  if (section) {
+    section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
+/** The async clipboard api is missing on http origins and older browsers. */
+export function writeToClipboard(text: string): Promise<void> {
+  const clipboard = navigator.clipboard;
+  if (clipboard && clipboard.writeText) {
+    return clipboard.writeText(text);
+  }
+  return new Promise<void>((resolve, reject) => {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-1000px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    if (copied) {
+      resolve();
+    } else {
+      reject();
+    }
+  });
+}
+
+/** Joins a relative url to the portal url; absolute urls are returned as is. */
+export function resolvePortalUrl(url: string, portalUrl: string): string {
+  if (!url || ABSOLUTE_URL.test(url) || !portalUrl) {
+    return url;
+  }
+  return `${portalUrl.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
+}
+
+/**
+ * Makes an anchor behave as the configured link type:
+ * `<a [appPageLink]="link" #pl="pageLink">{{ pl.copied ? link.copiedLabel : link.label }}</a>`
+ */
+@Directive({
+  selector: 'a[appPageLink]',
+  standalone: true,
+  exportAs: 'pageLink',
+})
+export class PageLinkDirective implements OnChanges, OnDestroy {
+  @Input('appPageLink') link: PageLink | null = null;
+
+  @HostBinding('attr.href') href: string | null = null;
+  @HostBinding('attr.target') target: string | null = null;
+  @HostBinding('attr.rel') rel: string | null = null;
+  @HostBinding('attr.role') role: string | null = null;
+
+  /** True for a moment after a 'copy' link put its text on the clipboard. */
+  copied = false;
+  private copiedTimeout: any;
+
+  constructor(private initService: InitService) {}
+
+  get type(): string {
+    return String((this.link && this.link.type) || 'navigate');
+  }
+
+  get copiedLabel(): string {
+    return (this.link && this.link.copiedLabel) || DEFAULT_COPIED_LABEL;
+  }
+
+  ngOnChanges(): void {
+    const link = this.link || {};
+    const url = link.url || '';
+    this.target = null;
+    this.rel = null;
+    this.role = null;
+
+    switch (this.type) {
+      case 'scroll':
+        this.href = `#${(link.sectionId || url).replace(/^#/, '')}`;
+        break;
+      case 'copy':
+        this.href = '#';
+        this.role = 'button';
+        break;
+      case 'newTab':
+      case 'link':
+        this.href = this.resolveUrl(url);
+        if (this.href) {
+          this.target = '_blank';
+          this.rel = 'noopener noreferrer';
+        }
+        break;
+      default:
+        this.href = this.resolveUrl(url);
+    }
+  }
+
+  @HostListener('click', ['$event'])
+  onClick(event: Event): void {
+    const link = this.link || {};
+    if (this.type === 'scroll') {
+      event.preventDefault();
+      scrollToSection(link.sectionId || link.url);
+    } else if (this.type === 'copy') {
+      event.preventDefault();
+      this.copy(link.copyText || link.label || link.url || '');
+    } else if (!this.href) {
+      // an anchor without a url would reload the page
+      event.preventDefault();
+    }
+  }
+
+  ngOnDestroy(): void {
+    clearTimeout(this.copiedTimeout);
+  }
+
+  private resolveUrl(url: string): string | null {
+    return resolvePortalUrl(url, this.initService.appConfig.portalURL) || null;
+  }
+
+  private copy(text: string): void {
+    if (!text) {
+      return;
+    }
+    writeToClipboard(text)
+      .then(() => {
+        this.copied = true;
+        clearTimeout(this.copiedTimeout);
+        this.copiedTimeout = setTimeout(() => {
+          this.copied = false;
+        }, COPIED_FEEDBACK_MS);
+      })
+      .catch(() => {
+        // nothing to confirm when the browser refuses the clipboard
+      });
+  }
+}

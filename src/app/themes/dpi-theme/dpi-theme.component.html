@@ -1,0 +1,32 @@
+<div *ngIf="config; else notFound" class="dpi-theme" [ngStyle]="themeStyle">
+  <app-page-header *ngIf="headerActive" [header]="config.header || null"
+    [fallbackLogo]="config.branding?.logo || ''" [companyName]="config.branding?.companyName || ''">
+  </app-page-header>
+
+  <main>
+    <section *ngFor="let section of sections; trackBy: trackBySection" class="page-section"
+      [id]="section.sectionId" [ngSwitch]="section.sectionType">
+      <app-hero-banner *ngSwitchCase="'heroBanner'" [section]="section"></app-hero-banner>
+      <app-image-collage-text *ngSwitchCase="'imageCollageWithText'" [section]="section"></app-image-collage-text>
+      <app-orbit-carousel *ngSwitchCase="'orbitCarousel'" [section]="section"></app-orbit-carousel>
+      <app-step-timeline *ngSwitchCase="'stepTimeline'" [section]="section"></app-step-timeline>
+      <app-feature-cards *ngSwitchCase="'featureCards'" [section]="section"></app-feature-cards>
+      <app-testimonial-carousel *ngSwitchCase="'testimonialCarousel'" [section]="section"></app-testimonial-carousel>
+      <app-logo-strip *ngSwitchCase="'logoStrip'" [section]="section"></app-logo-strip>
+    </section>
+  </main>
+
+  <app-page-footer *ngIf="footerActive" [footer]="config.footer || null"
+    [fallbackLogo]="config.branding?.logoWhite || config.branding?.logo || ''"
+    [companyName]="config.branding?.companyName || ''">
+  </app-page-footer>
+</div>
+
+<app-chatbot *ngIf="config && showChatbot"></app-chatbot>
+
+<ng-template #notFound>
+  <div class="not-found">
+    <h1>Tenant Configuration Not Found</h1>
+    <p>Please check the URL and try again.</p>
+  </div>
+</ng-template>

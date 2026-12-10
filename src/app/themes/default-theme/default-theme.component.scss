@@ -74,7 +74,7 @@
         gap: 1rem;
     }
 
-    .landing-page-nav {
+    .default-theme-nav {
         flex-wrap: nowrap;
         gap: 1rem;
 
@@ -107,20 +107,20 @@
         column-gap: 0;
     }
 
-    .landing-page-header {
+    .default-theme-header {
         width: 100%;
         max-width: none;
         margin-right: 0 !important;
         margin-left: 0 !important;
     }
 
-    .landing-page-logo-wrapper {
+    .default-theme-logo-wrapper {
         width: 100%;
         min-width: 0;
         margin-left: 6px;
     }
 
-    .landing-page-logo {
+    .default-theme-logo {
         display: block;
         width: calc(100% - 10px);
         max-width: calc(100% - 10px);

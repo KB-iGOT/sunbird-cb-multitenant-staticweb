@@ -1,0 +1,52 @@
+<div class="testimonial-section" [style.background-color]="style.backgroundColor"
+  [style.--card-background]="style.cardBackgroundColor">
+  <div class="page-container testimonial-grid">
+    <div class="testimonial-head">
+      <img *ngIf="section?.titleImage" class="title-icon" [src]="section?.titleImage" alt="" />
+      <h2 *ngIf="section?.titleActive !== false && section?.title" class="section-title">{{ section?.title }}</h2>
+      <p *ngIf="section?.descriptionActive !== false && section?.description" class="section-description">
+        {{ section?.description }}
+      </p>
+
+      <div class="controls" *ngIf="hasPages">
+        <button *ngIf="config.showNavs !== false" type="button" class="nav-button" (click)="prev()" aria-label="Previous">
+          <mat-icon>chevron_left</mat-icon>
+        </button>
+        <div *ngIf="config.showProgressBar !== false" class="progress" role="progressbar"
+          [attr.aria-valuenow]="pageIndex + 1" aria-valuemin="1" [attr.aria-valuemax]="pages.length">
+          <span class="progress-fill" [style.width.%]="progress"></span>
+        </div>
+        <div *ngIf="config.showDots" class="dots">
+          <button *ngFor="let page of pages; let i = index" type="button" class="dot" [class.active]="i === pageIndex"
+            (click)="select(i)" [attr.aria-label]="'Page ' + (i + 1)"></button>
+        </div>
+        <button *ngIf="config.showNavs !== false" type="button" class="nav-button" (click)="next()" aria-label="Next">
+          <mat-icon>chevron_right</mat-icon>
+        </button>
+      </div>
+    </div>
+
+    <div class="cards" *ngIf="pages.length" aria-live="polite">
+      <figure *ngFor="let item of pages[pageIndex]" class="testimonial">
+        <!-- fixed height: long text ends with an ellipsis and shows in full as a tooltip on hover -->
+        <blockquote #bubble class="bubble" (mouseenter)="updateTooltip(bubble, item.text)">
+          <span class="bubble-text">{{ item.text }}</span>
+        </blockquote>
+        <figcaption class="author">
+          <img *ngIf="item.image; else initials" class="avatar" [src]="item.image" [alt]="item.name || item.designation || ''" />
+          <ng-template #initials>
+            <span class="avatar" [class.avatar--compact]="initialsOf(item).length > 2"
+              [style.background-color]="item.avatarColor" [style.color]="item.avatarTextColor">
+              {{ initialsOf(item) }}
+            </span>
+          </ng-template>
+          <span class="author-meta">
+            <span class="author-name" *ngIf="item.name">{{ item.name }}</span>
+            <span class="author-designation" *ngIf="item.designation">{{ item.designation }}</span>
+            <span class="author-country" *ngIf="item.country">{{ item.country }}</span>
+          </span>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</div>
