@@ -11,17 +11,15 @@
         <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
       </ng-container>
     </div>
-  </div>
 
-  <div class="partner-carousel-container" *ngIf="scrolling">
-    <div class="provider" #carouselTrack>
-      <ng-container *ngFor="let logo of logos">
-        <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
-      </ng-container>
-      <!-- Clone the same items for seamless loop -->
-      <ng-container *ngFor="let logo of logos">
-        <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
-      </ng-container>
+    <!-- single row that slides left one logo at a time; trackLogos repeats the set for the loop -->
+    <div class="logo-carousel" *ngIf="scrolling" #carouselViewport
+      (mouseenter)="paused = true" (mouseleave)="paused = false">
+      <div class="logo-track" #carouselTrack>
+        <div class="logo-slot" *ngFor="let logo of trackLogos" [style.width.px]="slotWidth">
+          <ng-container *ngTemplateOutlet="logoItem; context: { $implicit: logo }"></ng-container>
+        </div>
+      </div>
     </div>
   </div>
 </div>

@@ -1,38 +1,18 @@
-import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { InitService } from '../../services/init.service';
-import { TenantService } from '../../services/tenant.service';
-import { AppTelemetryService } from '../../services/telemetry.service';
-import { DpiThemeComponent } from './dpi-theme.component';
+import { DPI_SECTION_TYPES, DpiThemeComponent } from './dpi-theme.component';
 
-const stub = (selector: string, input: string) => {
-  @Component({ selector, standalone: true, template: '', inputs: [input, 'fallbackLogo', 'companyName'] })
-  class StubComponent {}
-  return StubComponent;
-};
-
-@Component({ selector: 'app-chatbot', standalone: true, template: '' })
-class ChatbotStubComponent {}
-
-const STUBS = [
-  stub('app-page-header', 'header'),
-  stub('app-page-footer', 'footer'),
-  stub('app-hero-banner', 'section'),
-  stub('app-image-collage-text', 'section'),
-  stub('app-orbit-carousel', 'section'),
-  stub('app-step-timeline', 'section'),
-  stub('app-feature-cards', 'section'),
-  stub('app-testimonial-carousel', 'section'),
-  stub('app-logo-strip', 'section'),
-  ChatbotStubComponent,
-];
+jest.mock('@sunbird-cb/consumption', () => ({ SlidersLibModule: jest.fn() }));
 
 const buildConfig = (): any => ({
   id: 'igot-global',
   name: 'iGOT Karmayogi',
   themeName: 'dpi',
-  theme: { themeName: 'theme-navy', primaryColor: '#1E4BA0', headingColor: '#1F2A4D', fontFamily: 'sans-serif' },
+  theme: {
+    themeName: 'theme-navy',
+    primaryColor: '#1E4BA0',
+    headingColor: '#1F2A4D',
+    accentColor: '',
+    fontFamily: 'sans-serif',
+  },
   branding: { logo: 'logo.svg', favicon: 'favicon.ico', companyName: 'Karmayogi Bharat' },
   header: { active: true, navigation: [] },
   footer: { active: true },
@@ -48,120 +28,188 @@ const buildConfig = (): any => ({
 });
 
 describe('DpiThemeComponent', () => {
-  let fixture: ComponentFixture<DpiThemeComponent>;
-  let tenantService: { applyTheme: jest.Mock; updateTitle: jest.Mock; updateFavicon: jest.Mock };
-  let telemetry: { raiseImpression: jest.Mock };
+  let component: DpiThemeComponent;
+  let initService: any;
+  let tenantService: any;
+  let telemetry: any;
+  let warn: jest.SpyInstance;
 
-  const create = (config: any): HTMLElement => {
-    tenantService = { applyTheme: jest.fn(), updateTitle: jest.fn(), updateFavicon: jest.fn() };
-    telemetry = { raiseImpression: jest.fn() };
-    TestBed.configureTestingModule({
-      imports: [DpiThemeComponent],
-      providers: [
-        { provide: InitService, useValue: { configDetails: config } },
-        { provide: TenantService, useValue: tenantService },
-        { provide: AppTelemetryService, useValue: telemetry },
-      ],
-    });
-    TestBed.overrideComponent(DpiThemeComponent, { set: { imports: [CommonModule, ...STUBS] } });
-    fixture = TestBed.createComponent(DpiThemeComponent);
-    fixture.detectChanges();
-    return fixture.nativeElement as HTMLElement;
+  const create = (config: any): DpiThemeComponent => {
+    initService = { configDetails: config };
+    component = new DpiThemeComponent(initService, tenantService, telemetry);
+    component.ngOnInit();
+    return component;
   };
 
-  it('renders every section with the component of its sectionType, in order', () => {
-    const element = create(buildConfig());
-    const sections = Array.from(element.querySelectorAll('main > section'));
+  const fontLinks = (): HTMLLinkElement[] =>
+    Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[id^="page-font-"]'));
 
-    expect(sections.map(section => section.firstElementChild!.tagName.toLowerCase())).toEqual([
-      'app-hero-banner',
-      'app-image-collage-text',
-      'app-orbit-carousel',
-      'app-step-timeline',
-      'app-feature-cards',
-      'app-testimonial-carousel',
-      'app-logo-strip',
+  beforeEach(() => {
+    tenantService = { applyTheme: jest.fn(), updateTitle: jest.fn(), updateFavicon: jest.fn() };
+    telemetry = { raiseImpression: jest.fn() };
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    fontLinks().forEach(link => link.remove());
+    warn.mockRestore();
+  });
+
+  it('renders the section types it has a component for', () => {
+    expect(DPI_SECTION_TYPES).toEqual([
+      'heroBanner',
+      'imageCollageWithText',
+      'orbitCarousel',
+      'stepTimeline',
+      'featureCards',
+      'testimonialCarousel',
+      'logoStrip',
     ]);
   });
 
-  it('uses the sectionId as the section element id so scroll links can reach it', () => {
-    const element = create(buildConfig());
-    const ids = Array.from(element.querySelectorAll('main > section')).map(section => section.id);
-
-    expect(ids).toEqual(['hero', 'about', 'capabilities', 'userJourney', 'benefits', 'testimonials', 'partners']);
-  });
-
-  it('passes the section item to its component', () => {
+  it('keeps every active section in order', () => {
     const config = buildConfig();
-    const element = create(config);
-    const hero = fixture.debugElement.query(debug => debug.name === 'app-hero-banner');
 
-    expect(element.querySelector('#hero')).not.toBeNull();
-    expect(hero.componentInstance.section).toBe(config.sections[0]);
+    create(config);
+
+    expect(component.config).toBe(config);
+    expect(component.sections).toEqual(config.sections);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('skips inactive sections and section types it has no component for', () => {
     const config = buildConfig();
     config.sections[1].active = false;
     config.sections.push({ sectionId: 'other', sectionType: 'somethingNew', active: true });
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    config.sections.push(null);
 
-    const element = create(config);
+    create(config);
 
-    expect(element.querySelector('#about')).toBeNull();
-    expect(element.querySelector('#other')).toBeNull();
-    expect(element.querySelectorAll('main > section').length).toBe(6);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(component.sections.map(section => section.sectionId)).toEqual([
+      'hero', 'capabilities', 'userJourney', 'benefits', 'testimonials', 'partners',
+    ]);
+    expect(warn).toHaveBeenCalledWith('DPI theme: no component for sectionType "somethingNew" (other)');
   });
 
-  it('renders the header and footer unless they are inactive', () => {
-    let element = create(buildConfig());
-    expect(element.querySelector('app-page-header')).not.toBeNull();
-    expect(element.querySelector('app-page-footer')).not.toBeNull();
+  it('exposes the set theme colours and font as css custom properties', () => {
+    create(buildConfig());
 
-    TestBed.resetTestingModule();
-    const config = buildConfig();
-    config.header.active = false;
-    config.footer.active = false;
-    element = create(config);
-    expect(element.querySelector('app-page-header')).toBeNull();
-    expect(element.querySelector('app-page-footer')).toBeNull();
-  });
-
-  it('exposes the theme colours as css custom properties', () => {
-    const element = create(buildConfig());
-    const root = element.querySelector('.dpi-theme') as HTMLElement;
-
-    expect(root.style.getPropertyValue('--page-primary-color')).toBe('#1E4BA0');
-    expect(root.style.getPropertyValue('--page-heading-color')).toBe('#1F2A4D');
-    expect(root.style.fontFamily).toBe('sans-serif');
+    expect(component.themeStyle).toEqual({
+      '--page-primary-color': '#1E4BA0',
+      '--page-heading-color': '#1F2A4D',
+      'font-family': 'sans-serif',
+    });
   });
 
   it('applies the theme, title and favicon and raises an impression', () => {
     const config = buildConfig();
+
     create(config);
 
     expect(tenantService.applyTheme).toHaveBeenCalledWith(config.theme);
     expect(tenantService.updateTitle).toHaveBeenCalledWith('iGOT Karmayogi');
     expect(tenantService.updateFavicon).toHaveBeenCalledWith('favicon.ico');
+    expect(telemetry.raiseImpression).toHaveBeenCalledTimes(1);
+  });
+
+  it('falls back to the company name, then the document title, for the page title', () => {
+    const config = buildConfig();
+    delete config.name;
+    create(config);
+    expect(tenantService.updateTitle).toHaveBeenLastCalledWith('Karmayogi Bharat');
+
+    document.title = 'Fallback title';
+    const bare = buildConfig();
+    delete bare.name;
+    delete bare.branding;
+    create(bare);
+    expect(tenantService.updateTitle).toHaveBeenLastCalledWith('Fallback title');
+  });
+
+  it('leaves the theme and favicon alone when they are not configured', () => {
+    const config = buildConfig();
+    delete config.theme;
+    config.branding.favicon = '';
+
+    create(config);
+
+    expect(component.themeStyle).toEqual({});
+    expect(tenantService.applyTheme).not.toHaveBeenCalled();
+    expect(tenantService.updateFavicon).not.toHaveBeenCalled();
+    expect(fontLinks()).toEqual([]);
+  });
+
+  it('renders nothing without a configuration but still raises an impression', () => {
+    create(null);
+
+    expect(component.config).toBeNull();
+    expect(component.sections).toEqual([]);
+    expect(component.themeStyle).toEqual({});
+    expect(component.showChatbot).toBe(false);
+    expect(component.headerActive).toBe(false);
+    expect(component.footerActive).toBe(false);
+    expect(tenantService.applyTheme).not.toHaveBeenCalled();
+    expect(tenantService.updateTitle).not.toHaveBeenCalled();
     expect(telemetry.raiseImpression).toHaveBeenCalled();
   });
 
-  it('shows the chatbot only when it is enabled', () => {
-    const config = buildConfig();
-    let element = create(config);
-    expect(element.querySelector('app-chatbot')).toBeNull();
+  it('shows the header and footer unless they are inactive', () => {
+    create(buildConfig());
+    expect(component.headerActive).toBe(true);
+    expect(component.footerActive).toBe(true);
 
-    TestBed.resetTestingModule();
-    element = create({ ...buildConfig(), jagochatbot: { enabled: 'true' } });
-    expect(element.querySelector('app-chatbot')).not.toBeNull();
+    const config = buildConfig();
+    config.header.active = false;
+    config.footer.active = false;
+    create(config);
+    expect(component.headerActive).toBe(false);
+    expect(component.footerActive).toBe(false);
   });
 
-  it('shows the not found message without a configuration', () => {
-    const element = create(null);
+  it('shows the chatbot only when it is enabled', () => {
+    expect(create(buildConfig()).showChatbot).toBe(false);
+    expect(create({ ...buildConfig(), jagochatbot: { enabled: 'true' } }).showChatbot).toBe(true);
+    expect(create({ ...buildConfig(), jagochatbot: { enabled: 'false' } }).showChatbot).toBe(false);
+  });
 
-    expect(element.textContent).toContain('Tenant Configuration Not Found');
-    expect(element.querySelector('main')).toBeNull();
+  it('tracks sections by their id, or their index', () => {
+    create(buildConfig());
+
+    expect(component.trackBySection(0, { sectionId: 'hero' } as any)).toBe('hero');
+    expect(component.trackBySection(3, {} as any)).toBe('3');
+  });
+
+  describe('font', () => {
+    const createWithFont = (fontFamily: string | undefined): void => {
+      const config = buildConfig();
+      config.theme.fontFamily = fontFamily;
+      create(config);
+    };
+
+    it('loads the first family of the font from Google Fonts', () => {
+      createWithFont('"Open Sans", sans-serif');
+
+      const links = fontLinks();
+      expect(links.length).toBe(1);
+      expect(links[0].id).toBe('page-font-open-sans');
+      expect(links[0].rel).toBe('stylesheet');
+      expect(links[0].href).toBe(
+        'https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;500;600;700&display=swap'
+      );
+      expect(component.themeStyle['font-family']).toBe('"Open Sans", sans-serif');
+    });
+
+    it('loads a font only once', () => {
+      createWithFont("'Lato', serif");
+      createWithFont('Lato');
+
+      expect(fontLinks().length).toBe(1);
+    });
+
+    it.each([['sans-serif'], ['Serif, Arial'], [''], [undefined]])('loads nothing for %p', fontFamily => {
+      createWithFont(fontFamily);
+
+      expect(fontLinks()).toEqual([]);
+    });
   });
 });

@@ -1,64 +1,107 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { InitService } from '../../services/init.service';
 import { PageFooterComponent } from './page-footer.component';
 
 describe('PageFooterComponent', () => {
-  let fixture: ComponentFixture<PageFooterComponent>;
+  let component: PageFooterComponent;
 
-  const footer = (): any => ({
-    active: true,
-    logo: { active: true, image: 'logo-white.svg', alt: 'Logo', height: 40 },
-    image: { active: false, image: '', height: 12 },
-    styleData: { backgroundColor: '#0C1F45', textColor: '#FFFFFF' },
-    links: [
-      { label: 'Privacy Policy', url: '/public/privacy-policy', active: true, type: 'navigate' },
-      { label: 'Hidden', url: '/x', active: false },
-      { label: 'Contact Us', url: 'https://example.org/contact', active: true, type: 'newTab' },
-    ],
-    socialLinks: [{ label: 'X', url: '', active: false }],
-    contact: { active: false, address: 'New Delhi' },
-    copyright: { active: true, text: '© 2026 Karmayogi Bharat. All rights reserved.' },
-  });
-
-  const render = (config: any): HTMLElement => {
-    TestBed.configureTestingModule({
-      imports: [PageFooterComponent],
-      providers: [{ provide: InitService, useValue: { appConfig: { portalURL: 'https://portal.example.org' } } }],
-    });
-    fixture = TestBed.createComponent(PageFooterComponent);
-    fixture.componentRef.setInput('footer', config);
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (footer: any, fallbackLogo = 'fallback.svg'): PageFooterComponent => {
+    component = new PageFooterComponent();
+    component.footer = footer;
+    component.fallbackLogo = fallbackLogo;
+    component.companyName = 'Karmayogi Bharat';
+    component.ngOnChanges();
+    return component;
   };
 
-  it('renders the logo, the active links and the copyright', () => {
-    const element = render(footer());
-    const links = Array.from(element.querySelectorAll('.footer-links a'));
+  it('keeps the active links with a label and the active social links with a url', () => {
+    create({
+      links: [{ label: 'About', url: '/about' }, { label: '' }, { label: 'Hidden', active: false }],
+      socialLinks: [{ url: 'https://x.com' }, { url: '' }, { url: 'https://hidden.com', active: false }],
+    });
 
-    expect(element.querySelector('.footer-logo')!.getAttribute('src')).toBe('logo-white.svg');
-    expect(links.map(a => a.textContent!.trim())).toEqual(['Privacy Policy', 'Contact Us']);
-    expect(links[0].getAttribute('href')).toBe('https://portal.example.org/public/privacy-policy');
-    expect(element.querySelector('.copyright')!.textContent).toContain('All rights reserved');
-    expect(element.querySelector('.footer-contact')).toBeNull();
-    expect(element.querySelector('.footer-image')).toBeNull();
+    expect(component.links).toEqual([{ label: 'About', url: '/about' }]);
+    expect(component.socialLinks).toEqual([{ url: 'https://x.com' }]);
   });
 
-  it('renders the footer image with the default theme sizing rules', () => {
-    const config = footer();
-    config.image = { active: true, image: 'strip.png', height: 12, fit: 'fill', align: 'left' };
-    const image = render(config).querySelector('.footer-image') as HTMLImageElement;
-
-    expect(image.getAttribute('src')).toBe('strip.png');
-    expect(image.style.height).toBe('12px');
-    expect(image.style.objectFit).toBe('fill');
+  it('uses the configured logo, the fallback logo, or none when the logo is off', () => {
+    expect(create({ logo: { image: 'footer.svg' } }).logoImage).toBe('footer.svg');
+    expect(create({ logo: {} }).logoImage).toBe('fallback.svg');
+    expect(create({ logo: { active: false, image: 'footer.svg' } }).logoImage).toBe('');
+    expect(create({}).logoImage).toBe('');
   });
 
-  it('renders the contact block when active', () => {
-    const config = footer();
-    config.contact = { active: true, email: 'a@b.org', address: 'New Delhi' };
-    const contact = render(config).querySelector('.footer-contact')!;
+  it('renders an empty footer without a configuration', () => {
+    create(null);
 
-    expect(contact.textContent).toContain('New Delhi');
-    expect(contact.querySelector('a')!.getAttribute('href')).toBe('mailto:a@b.org');
+    expect(component.links).toEqual([]);
+    expect(component.socialLinks).toEqual([]);
+    expect(component.logoImage).toBe('');
+    expect(component.imageStyle).toEqual({});
+    expect(component.showImage).toBe(false);
+    expect(component.showContact).toBe(false);
+    expect(component.copyright).toBe('');
+  });
+
+  describe('image', () => {
+    it('is shown only when active and set', () => {
+      expect(create({ image: { image: 'strip.png' } }).showImage).toBe(true);
+      expect(create({ image: { active: false, image: 'strip.png' } }).showImage).toBe(false);
+      expect(create({ image: {} }).showImage).toBe(false);
+    });
+
+    it('keeps its aspect ratio without a height', () => {
+      expect(create({ image: { image: 'strip.png', height: 'abc' } }).imageStyle).toEqual({});
+    });
+
+    it('applies the configured height, fit and alignment', () => {
+      create({ image: { image: 'strip.png', height: '80', fit: 'cover', align: 'left' } });
+
+      expect(component.imageStyle).toEqual({
+        height: '80px',
+        'object-fit': 'cover',
+        'object-position': 'left center',
+      });
+    });
+
+    it('centres and contains the image when fit and align are missing or unknown', () => {
+      expect(create({ image: { image: 'strip.png', height: 60 } }).imageStyle).toEqual({
+        height: '60px',
+        'object-fit': 'contain',
+        'object-position': 'center center',
+      });
+      expect(create({ image: { image: 'strip.png', height: 60, align: 'diagonal' } }).imageStyle['object-position'])
+        .toBe('center center');
+    });
+
+    it('has no style when it is not shown', () => {
+      expect(create({ image: { active: false, image: 'strip.png', height: 60 } }).imageStyle).toEqual({});
+    });
+  });
+
+  describe('contact', () => {
+    it.each([
+      [{ phone: '123' }],
+      [{ email: 'a@b.org' }],
+      [{ address: 'Delhi' }],
+    ])('is shown with any detail: %p', contact => {
+      expect(create({ contact }).showContact).toBe(true);
+    });
+
+    it('is hidden when inactive or empty', () => {
+      expect(create({ contact: { active: false, phone: '123' } }).showContact).toBe(false);
+      expect(create({ contact: {} }).showContact).toBe(false);
+      expect(create({}).showContact).toBe(false);
+    });
+  });
+
+  describe('copyright', () => {
+    it('is the configured text when active', () => {
+      expect(create({ copyright: { text: '© 2026' } }).copyright).toBe('© 2026');
+    });
+
+    it('is empty when inactive or without text', () => {
+      expect(create({ copyright: { active: false, text: '© 2026' } }).copyright).toBe('');
+      expect(create({ copyright: {} }).copyright).toBe('');
+      expect(create({}).copyright).toBe('');
+    });
   });
 });

@@ -1,95 +1,252 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TestimonialCarouselComponent } from './testimonial-carousel.component';
 
 describe('TestimonialCarouselComponent', () => {
-  let fixture: ComponentFixture<TestimonialCarouselComponent>;
+  let component: TestimonialCarouselComponent;
+  let zone: any;
+  let mediaQuery: any;
+  let originalMatchMedia: any;
 
-  const item = (text: string, extra: any = {}) => ({ active: true, text, designation: 'Management Analyst', ...extra });
-  const section = (count: number, styleData: any = { itemsPerPage: 4 }): any => ({
+  const items = (count: number): any[] =>
+    Array.from({ length: count }, (_, index) => ({ name: `Person ${index + 1}`, text: `Quote ${index + 1}` }));
+
+  const section = (count: number, styleData: any = {}, sliderConfig?: any): any => ({
     sectionId: 'testimonials',
     sectionType: 'testimonialCarousel',
-    title: 'Testimonials',
-    titleImage: 'assets/images/quote-icon.svg',
     styleData,
     data: {
-      sliderConfig: { showNavs: true, showProgressBar: true },
-      items: Array.from({ length: count }, (_, i) => item(`Text ${i + 1}`)),
+      items: [...items(count), { name: 'Hidden', text: 'x', active: false }, { name: 'Empty', text: '' }],
+      sliderConfig,
     },
   });
 
-  const render = (config: any): HTMLElement => {
-    TestBed.configureTestingModule({ imports: [TestimonialCarouselComponent] });
-    fixture = TestBed.createComponent(TestimonialCarouselComponent);
-    fixture.componentRef.setInput('section', config);
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (config: any, init = true): TestimonialCarouselComponent => {
+    component = new TestimonialCarouselComponent(zone);
+    component.section = config;
+    if (init) {
+      component.ngOnInit();
+    }
+    component.ngOnChanges();
+    return component;
   };
 
-  it('shows one page of cards without controls when everything fits', () => {
-    const element = render(section(4));
+  const mockMatchMedia = (matches: boolean, withListeners = true): void => {
+    mediaQuery = { matches };
+    if (withListeners) {
+      mediaQuery.addEventListener = jest.fn();
+      mediaQuery.removeEventListener = jest.fn();
+    }
+    (globalThis as any).matchMedia = jest.fn().mockReturnValue(mediaQuery);
+  };
 
-    expect(element.querySelectorAll('.testimonial').length).toBe(4);
-    expect(element.querySelector('.controls')).toBeNull();
+  beforeEach(() => {
+    jest.useFakeTimers();
+    originalMatchMedia = (globalThis as any).matchMedia;
+    zone = { run: jest.fn((fn: () => void) => fn()) };
+    mockMatchMedia(false);
   });
 
-  it('pages through the cards with the arrows and fills the progress bar', () => {
-    const element = render(section(6));
-    expect(element.querySelectorAll('.testimonial').length).toBe(4);
-    expect((element.querySelector('.progress-fill') as HTMLElement).style.width).toBe('50%');
-
-    (element.querySelectorAll('.nav-button')[1] as HTMLElement).click();
-    fixture.detectChanges();
-    expect(element.querySelectorAll('.testimonial').length).toBe(2);
-    expect(element.querySelector('.bubble')!.textContent).toBe('Text 5');
-    expect((element.querySelector('.progress-fill') as HTMLElement).style.width).toBe('100%');
-
-    (element.querySelectorAll('.nav-button')[1] as HTMLElement).click();
-    fixture.detectChanges();
-    expect(element.querySelector('.bubble')!.textContent).toBe('Text 1');
+  afterEach(() => {
+    component.ngOnDestroy();
+    (globalThis as any).matchMedia = originalMatchMedia;
+    jest.useRealTimers();
   });
 
-  it('skips inactive testimonials', () => {
-    const config = section(2);
-    config.data.items[0].active = false;
+  it('keeps the active items with text and pages them four at a time on desktop', () => {
+    create(section(6));
 
-    expect(render(config).querySelectorAll('.testimonial').length).toBe(1);
+    expect(component.items.length).toBe(6);
+    expect(component.pages.map(page => page.length)).toEqual([4, 2]);
+    expect(component.hasPages).toBe(true);
+    expect(component.progress).toBe(50);
+    expect((globalThis as any).matchMedia).toHaveBeenCalledWith('(max-width: 767.98px)');
+    expect(mediaQuery.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
   });
 
-  it('shows the initials avatar in the configured colours', () => {
-    const config = section(1);
-    config.data.items[0] = item('Text', { initials: 'MA', avatarColor: '#E3EAF7', avatarTextColor: '#1E4BA0' });
-    const avatar = render(config).querySelector('.avatar') as HTMLElement;
+  it('uses the configured items per page', () => {
+    create(section(6, { itemsPerPage: '3' }));
 
-    expect(avatar.textContent!.trim()).toBe('MA');
-    expect(avatar.style.color).toBe('rgb(30, 75, 160)');
+    expect(component.itemsPerPage).toBe(3);
+    expect(component.pages.length).toBe(2);
   });
 
-  it('builds initials from the name when none are given', () => {
-    render(section(1));
+  it('pages one item at a time on mobile by default, or the responsive count', () => {
+    mockMatchMedia(true);
+    create(section(3));
+    expect(component.itemsPerPage).toBe(1);
+    expect(component.pages.length).toBe(3);
 
-    expect(fixture.componentInstance.initialsOf({ name: 'jane doe smith' })).toBe('JD');
+    component.ngOnDestroy();
+    create(section(4, { responsiveItemsPerPage: 2 }));
+    expect(component.itemsPerPage).toBe(2);
   });
 
-  it('shows the full text as a tooltip only when the bubble cuts it off', () => {
-    const element = render(section(1));
-    const bubble = element.querySelector('.bubble') as HTMLElement;
-    const text = element.querySelector('.bubble-text') as HTMLElement;
-    jest.spyOn(text, 'clientHeight', 'get').mockReturnValue(112);
-    const scrollHeight = jest.spyOn(text, 'scrollHeight', 'get').mockReturnValue(112);
+  it('re-pages when the screen crosses the mobile breakpoint', () => {
+    create(section(4));
+    expect(component.pages.length).toBe(1);
+    const onChange = mediaQuery.addEventListener.mock.calls[0][1];
 
-    bubble.dispatchEvent(new Event('mouseenter'));
-    expect(bubble.hasAttribute('title')).toBe(false);
+    onChange({ matches: true });
 
-    scrollHeight.mockReturnValue(180);
-    bubble.dispatchEvent(new Event('mouseenter'));
-    expect(bubble.getAttribute('title')).toBe('Text 1');
+    expect(zone.run).toHaveBeenCalled();
+    expect(component.pages.length).toBe(4);
   });
 
-  it('marks avatars with more than two initials as compact', () => {
-    const config = section(1);
-    config.data.items[0] = item('Text', { initials: 'AHRM' });
-    const avatar = render(config).querySelector('.avatar') as HTMLElement;
+  it('works without media query listeners', () => {
+    mockMatchMedia(false, false);
 
-    expect(avatar.classList).toContain('avatar--compact');
+    create(section(2));
+
+    expect(component.pages.length).toBe(1);
+    expect(() => component.ngOnDestroy()).not.toThrow();
+  });
+
+  it('works without matchMedia', () => {
+    (globalThis as any).matchMedia = undefined;
+
+    create(section(2));
+
+    expect(component.itemsPerPage).toBe(4);
+  });
+
+  it('removes the media query listener on destroy', () => {
+    create(section(2));
+
+    component.ngOnDestroy();
+
+    expect(mediaQuery.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
+  });
+
+  it('renders nothing without a section', () => {
+    create(null, false);
+
+    expect(component.items).toEqual([]);
+    expect(component.pages).toEqual([]);
+    expect(component.progress).toBe(0);
+    expect(component.hasPages).toBe(false);
+    expect(component.style).toEqual({});
+    expect(component.config).toEqual({});
+  });
+
+  it('exposes the slider config', () => {
+    create(section(1, {}, { autoPlay: false }));
+
+    expect(component.config).toEqual({ autoPlay: false });
+  });
+
+  it('moves between pages, wrapping around', () => {
+    create(section(9));
+
+    component.next();
+    expect(component.pageIndex).toBe(1);
+    expect(component.progress).toBe((2 / 3) * 100);
+    component.prev();
+    component.prev();
+    expect(component.pageIndex).toBe(2);
+    component.select(4);
+    expect(component.pageIndex).toBe(1);
+  });
+
+  it('stays on the first page without pages', () => {
+    create(section(0));
+
+    component.next();
+
+    expect(component.pageIndex).toBe(0);
+  });
+
+  it('keeps the page index within the pages when the items shrink', () => {
+    create(section(9));
+    component.select(2);
+
+    component.section = section(2);
+    component.ngOnChanges();
+
+    expect(component.pageIndex).toBe(0);
+  });
+
+  it('plays automatically at the configured interval', () => {
+    create(section(8, {}, { autoPlay: true, autoPlayInterval: 1000 }));
+
+    jest.advanceTimersByTime(1000);
+    expect(component.pageIndex).toBe(1);
+    jest.advanceTimersByTime(1000);
+    expect(component.pageIndex).toBe(0);
+  });
+
+  it('plays automatically every six seconds by default', () => {
+    create(section(8, {}, { autoPlay: true }));
+
+    jest.advanceTimersByTime(5999);
+    expect(component.pageIndex).toBe(0);
+    jest.advanceTimersByTime(1);
+    expect(component.pageIndex).toBe(1);
+  });
+
+  it('does not play automatically with a single page', () => {
+    create(section(2, {}, { autoPlay: true, autoPlayInterval: 1000 }));
+
+    jest.advanceTimersByTime(5000);
+
+    expect(component.pageIndex).toBe(0);
+  });
+
+  describe('updateTooltip', () => {
+    const bubble = (scrollHeight: number, clientHeight: number, withText = true): HTMLElement => {
+      const element = document.createElement('div');
+      if (withText) {
+        const text = document.createElement('p');
+        text.className = 'bubble-text';
+        Object.defineProperty(text, 'scrollHeight', { value: scrollHeight });
+        Object.defineProperty(text, 'clientHeight', { value: clientHeight });
+        element.append(text);
+      }
+      return element;
+    };
+
+    beforeEach(() => {
+      create(section(1));
+    });
+
+    it('sets the full text as the title while the text is cut off', () => {
+      const element = bubble(100, 50);
+
+      component.updateTooltip(element, 'Full quote');
+
+      expect(element.getAttribute('title')).toBe('Full quote');
+    });
+
+    it('removes the title when the text fits, is missing or has no text element', () => {
+      const fits = bubble(50, 50);
+      fits.setAttribute('title', 'old');
+      component.updateTooltip(fits, 'Full quote');
+      expect(fits.hasAttribute('title')).toBe(false);
+
+      const clamped = bubble(100, 50);
+      component.updateTooltip(clamped, undefined);
+      expect(clamped.hasAttribute('title')).toBe(false);
+
+      const empty = bubble(0, 0, false);
+      component.updateTooltip(empty, 'Full quote');
+      expect(empty.hasAttribute('title')).toBe(false);
+    });
+  });
+
+  describe('initialsOf', () => {
+    beforeEach(() => {
+      create(section(1));
+    });
+
+    it('uses the configured initials', () => {
+      expect(component.initialsOf({ initials: 'XY', name: 'Asha Rao' } as any)).toBe('XY');
+    });
+
+    it('takes the first letters of the first two words of the name or designation', () => {
+      expect(component.initialsOf({ name: 'asha  rao kumar' } as any)).toBe('AR');
+      expect(component.initialsOf({ designation: 'officer' } as any)).toBe('O');
+    });
+
+    it('is empty without a name or designation', () => {
+      expect(component.initialsOf({} as any)).toBe('');
+    });
   });
 });

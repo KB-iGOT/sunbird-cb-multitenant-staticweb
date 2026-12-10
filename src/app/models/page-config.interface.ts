@@ -84,6 +84,10 @@ export interface PageSection<D = any, S = any> {
    * follows the last one and the arrows never run out.
    */
   enableRotationalCards?: boolean;
+  /** Auto-scrolling strips (logoStrip): wait between two slides, in ms. Numbers or numeric strings. */
+  pauseTimeInMS?: number | string;
+  /** Auto-scrolling strips (logoStrip): how long one slide takes, in ms. Numbers or numeric strings. */
+  slideInMS?: number | string;
   styleData?: S;
   data?: D;
 }
@@ -270,7 +274,7 @@ export interface LogoStripStyle {
   backgroundColor?: string;
   logoHeight?: number;
   grayscale?: boolean;
-  /** Moves the logos as a looping carousel, as the default theme partners strip does. */
+  /** Not used any more: the logos always scroll left one at a time in a loop. Kept so old configs still type-check. */
   scrolling?: boolean;
 }
 

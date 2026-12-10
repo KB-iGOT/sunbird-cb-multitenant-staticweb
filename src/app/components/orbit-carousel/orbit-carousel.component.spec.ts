@@ -1,87 +1,152 @@
-import { ComponentFixture, TestBed, discardPeriodicTasks, fakeAsync, tick } from '@angular/core/testing';
 import { OrbitCarouselComponent } from './orbit-carousel.component';
 
 describe('OrbitCarouselComponent', () => {
-  let fixture: ComponentFixture<OrbitCarouselComponent>;
+  let component: OrbitCarouselComponent;
 
-  const section = (styleData: any = {}): any => ({
+  const section = (count: number, styleData: any = {}, extraData: any = {}): any => ({
     sectionId: 'capabilities',
     sectionType: 'orbitCarousel',
-    title: 'Key Capabilities',
     styleData,
     data: {
-      centerImage: { active: true, image: 'emblem.svg' },
       items: [
-        { active: true, icon: 'school', label: 'One', title: 'One title', description: 'First' },
-        { active: true, icon: 'event_note', label: 'Two', description: 'Second' },
-        { active: false, icon: 'x', label: 'Hidden' },
-        { active: true, icon: 'groups', label: 'Three', description: 'Third' },
-        { active: true, icon: 'forum', label: 'Four', description: 'Fourth' },
+        ...Array.from({ length: count }, (_, index) => ({ title: `Item ${index + 1}` })),
+        { title: 'Hidden', active: false },
       ],
+      ...extraData,
     },
   });
 
-  const render = (config: any): HTMLElement => {
-    TestBed.configureTestingModule({ imports: [OrbitCarouselComponent] });
-    fixture = TestBed.createComponent(OrbitCarouselComponent);
-    fixture.componentRef.setInput('section', config);
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (config: any): OrbitCarouselComponent => {
+    component = new OrbitCarouselComponent();
+    component.section = config;
+    component.ngOnChanges();
+    return component;
   };
 
-  it('places the active items around the ring, the first at the top', () => {
-    render(section());
-    const items = fixture.componentInstance.items;
-
-    expect(items.map(item => item.label)).toEqual(['One', 'Two', 'Three', 'Four']);
-    expect(items[0].left).toBeCloseTo(50);
-    expect(items[0].top).toBeCloseTo(16);
-    expect(items[1].left).toBeCloseTo(84);
-    expect(items[1].top).toBeCloseTo(50);
+  beforeEach(() => {
+    jest.useFakeTimers();
   });
 
-  it('describes the selected item and moves with the arrows', () => {
-    const element = render(section());
-    expect(element.querySelector('.detail-title')!.textContent).toBe('One title');
-    expect(element.querySelector('.detail-icon')!.getAttribute('src')).toBe('school');
-    expect(element.querySelector('.orbit-icon img')!.getAttribute('src')).toBe('school');
-
-    (element.querySelectorAll('.nav-button')[1] as HTMLElement).click();
-    fixture.detectChanges();
-    expect(element.querySelector('.detail-title')!.textContent).toBe('Two');
-
-    (element.querySelectorAll('.nav-button')[0] as HTMLElement).click();
-    (element.querySelectorAll('.nav-button')[0] as HTMLElement).click();
-    fixture.detectChanges();
-    expect(element.querySelector('.detail-title')!.textContent).toBe('Four');
+  afterEach(() => {
+    component.ngOnDestroy();
+    jest.useRealTimers();
   });
 
-  it('selects an item when it is clicked', () => {
-    const element = render(section());
-    (element.querySelectorAll('.orbit-item')[2] as HTMLElement).click();
-    fixture.detectChanges();
+  it('places the active items on a ring, the first at the top and the rest clockwise', () => {
+    create(section(4));
 
-    expect(element.querySelector('.detail-title')!.textContent).toBe('Three');
-    expect(element.querySelectorAll('.orbit-item')[2].classList).toContain('active');
+    expect(component.items.map(item => item.title)).toEqual(['Item 1', 'Item 2', 'Item 3', 'Item 4']);
+    expect(component.items[0].left).toBeCloseTo(50);
+    expect(component.items[0].top).toBeCloseTo(16);
+    expect(component.items[1].left).toBeCloseTo(84);
+    expect(component.items[1].top).toBeCloseTo(50);
+    expect(component.activeIndex).toBe(0);
+    expect(component.activeItem!.title).toBe('Item 1');
   });
 
-  it('steps through the items on its own when autoPlay is set', fakeAsync(() => {
-    render(section({ autoPlay: true, autoPlayInterval: 1000 }));
-    tick(1000);
-    expect(fixture.componentInstance.activeIndex).toBe(1);
+  it('renders nothing without a section', () => {
+    create(null);
 
-    fixture.componentInstance.stopAutoPlay();
-    tick(3000);
-    expect(fixture.componentInstance.activeIndex).toBe(1);
-    discardPeriodicTasks();
-  }));
+    expect(component.items).toEqual([]);
+    expect(component.activeItem).toBeNull();
+    expect(component.style).toEqual({});
+    expect(component.data).toEqual({});
+    expect(component.showNavs).toBe(false);
+    expect(component.showDots).toBe(false);
+  });
 
-  it('hides the arrows and dots when sliderConfig turns them off', () => {
-    const config = section();
-    config.data.sliderConfig = { showNavs: false, showDots: false };
-    const element = render(config);
+  it('exposes the section style and data', () => {
+    create(section(1, { backgroundColor: '#fff' }));
 
-    expect(element.querySelector('.nav-button')).toBeNull();
-    expect(element.querySelector('.dot')).toBeNull();
+    expect(component.style).toEqual({ backgroundColor: '#fff' });
+    expect(component.data.items!.length).toBe(2);
+  });
+
+  it('shows the arrows and dots for more than one item unless switched off', () => {
+    expect(create(section(2)).showNavs).toBe(true);
+    expect(component.showDots).toBe(true);
+
+    create(section(2, {}, { sliderConfig: { showNavs: false, showDots: false } }));
+    expect(component.showNavs).toBe(false);
+    expect(component.showDots).toBe(false);
+
+    create(section(2, {}, { sliderConfig: {} }));
+    expect(component.showNavs).toBe(true);
+    expect(component.showDots).toBe(true);
+
+    create(section(1));
+    expect(component.showNavs).toBe(false);
+    expect(component.showDots).toBe(false);
+  });
+
+  it('moves to the next and previous item, wrapping around', () => {
+    create(section(3));
+
+    component.next();
+    expect(component.activeIndex).toBe(1);
+    component.prev();
+    component.prev();
+    expect(component.activeIndex).toBe(2);
+    component.next();
+    expect(component.activeIndex).toBe(0);
+    component.select(5);
+    expect(component.activeIndex).toBe(2);
+  });
+
+  it('stays on the first index without items', () => {
+    create(section(0));
+
+    component.next();
+
+    expect(component.activeIndex).toBe(0);
+  });
+
+  it('plays automatically at the configured interval', () => {
+    create(section(3, { autoPlay: true, autoPlayInterval: '1000' }));
+
+    jest.advanceTimersByTime(999);
+    expect(component.activeIndex).toBe(0);
+    jest.advanceTimersByTime(1);
+    expect(component.activeIndex).toBe(1);
+    jest.advanceTimersByTime(2000);
+    expect(component.activeIndex).toBe(0);
+  });
+
+  it('plays automatically every four seconds by default', () => {
+    create(section(2, { autoPlay: true, autoPlayInterval: 'abc' }));
+
+    jest.advanceTimersByTime(4000);
+
+    expect(component.activeIndex).toBe(1);
+  });
+
+  it('restarts the auto play after a manual selection', () => {
+    create(section(3, { autoPlay: true, autoPlayInterval: 1000 }));
+
+    jest.advanceTimersByTime(900);
+    component.select(2);
+    jest.advanceTimersByTime(900);
+    expect(component.activeIndex).toBe(2);
+    jest.advanceTimersByTime(100);
+    expect(component.activeIndex).toBe(0);
+  });
+
+  it('does not play automatically when off or with a single item', () => {
+    create(section(3));
+    jest.advanceTimersByTime(10000);
+    expect(component.activeIndex).toBe(0);
+
+    create(section(1, { autoPlay: true }));
+    jest.advanceTimersByTime(10000);
+    expect(component.activeIndex).toBe(0);
+  });
+
+  it('stops the auto play', () => {
+    create(section(3, { autoPlay: true, autoPlayInterval: 1000 }));
+
+    component.stopAutoPlay();
+    jest.advanceTimersByTime(5000);
+
+    expect(component.activeIndex).toBe(0);
   });
 });

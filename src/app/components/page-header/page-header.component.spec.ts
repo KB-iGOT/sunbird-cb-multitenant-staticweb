@@ -1,67 +1,110 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { InitService } from '../../services/init.service';
 import { PageHeaderComponent } from './page-header.component';
 
 describe('PageHeaderComponent', () => {
-  let fixture: ComponentFixture<PageHeaderComponent>;
+  let component: PageHeaderComponent;
 
-  const render = (header: any): HTMLElement => {
-    TestBed.configureTestingModule({
-      imports: [PageHeaderComponent],
-      providers: [{ provide: InitService, useValue: { appConfig: { portalURL: 'https://portal.example.org' } } }],
-    });
-    fixture = TestBed.createComponent(PageHeaderComponent);
-    fixture.componentRef.setInput('header', header);
-    fixture.componentRef.setInput('fallbackLogo', 'fallback.svg');
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (header: any, fallbackLogo = 'fallback.svg'): PageHeaderComponent => {
+    component = new PageHeaderComponent();
+    component.header = header;
+    component.fallbackLogo = fallbackLogo;
+    component.companyName = 'Karmayogi Bharat';
+    component.ngOnChanges();
+    return component;
   };
 
-  const header = () => ({
-    sticky: true,
-    logo: { active: true, image: 'logo.svg', alt: 'Logo', height: 40 },
-    navigation: [
-      { label: 'About', type: 'scroll', sectionId: 'about', active: true },
-      { label: 'Help', type: 'navigate', url: '/public/faq', active: false },
-      { label: 'Language', type: 'language', active: true },
-      { label: 'Contact', type: 'newTab', url: 'https://example.org', active: true },
-    ],
-    loginButton: { active: true, text: 'Sign In', link: 'protected/v8/resource', backgroundColor: '#1E4BA0', textColor: '#FFF' },
+  it('keeps the active navigation items of the types it renders', () => {
+    create({
+      navigation: [
+        { label: 'Home' },
+        { label: 'About', type: 'scroll', sectionId: 'about' },
+        { label: 'Hidden', type: 'scroll', active: false },
+        { label: 'Language', type: 'language' },
+        { label: 'Help', type: 'newTab', url: 'https://help.org' },
+        { label: 'Phone', type: 'copy', copyText: '123' },
+        { label: 'Docs', type: 'link', url: '/docs' },
+      ],
+    });
+
+    expect(component.navItems.map(item => item.label)).toEqual(['Home', 'About', 'Help', 'Phone', 'Docs']);
   });
 
-  it('renders the active navigation items it supports', () => {
-    const element = render(header());
-    const labels = Array.from(element.querySelectorAll('.nav-link')).map(a => a.textContent!.trim());
+  it('renders an empty header without a configuration', () => {
+    create(null);
 
-    expect(labels).toEqual(['About', 'Contact']);
-    expect(element.querySelector('.nav-link')!.getAttribute('href')).toBe('#about');
+    expect(component.navItems).toEqual([]);
+    expect(component.logoImage).toBe('');
+    expect(component.logoLink).toBeNull();
+    expect(component.loginButton).toBeNull();
+    expect(component.loginButtonStyle).toEqual({});
   });
 
-  it('links the sign in button to the portal with its colours', () => {
-    const button = render(header()).querySelector('.login-button') as HTMLAnchorElement;
+  describe('logo', () => {
+    it('uses the configured image and links it', () => {
+      create({ logo: { image: 'logo.svg', link: '/home' } });
 
-    expect(button.textContent!.trim()).toBe('Sign In');
-    expect(button.getAttribute('href')).toBe('https://portal.example.org/protected/v8/resource');
-    expect(button.style.backgroundColor).toBe('rgb(30, 75, 160)');
+      expect(component.logoImage).toBe('logo.svg');
+      expect(component.logoLink).toEqual({ url: '/home', type: 'navigate' });
+    });
+
+    it('falls back to the fallback logo without a link', () => {
+      create({ logo: {} });
+
+      expect(component.logoImage).toBe('fallback.svg');
+      expect(component.logoLink).toBeNull();
+    });
+
+    it('is hidden when inactive', () => {
+      expect(create({ logo: { active: false, image: 'logo.svg' } }).logoImage).toBe('');
+    });
   });
 
-  it('hides the sign in button when inactive', () => {
-    const config = header();
-    config.loginButton.active = false;
+  describe('login button', () => {
+    it('uses the link as the url and navigates by default', () => {
+      create({ loginButton: { text: 'Sign in', link: '/login', url: '/ignored' } });
 
-    expect(render(config).querySelector('.login-button')).toBeNull();
+      expect(component.loginButton).toEqual(expect.objectContaining({
+        text: 'Sign in',
+        url: '/login',
+        type: 'navigate',
+      }));
+    });
+
+    it('falls back to the url and keeps the configured type', () => {
+      create({ loginButton: { text: 'Sign in', url: '/login', type: 'newTab' } });
+
+      expect(component.loginButton).toEqual(expect.objectContaining({ url: '/login', type: 'newTab' }));
+    });
+
+    it('is hidden when inactive or without text', () => {
+      expect(create({ loginButton: { active: false, text: 'Sign in' } }).loginButton).toBeNull();
+      expect(create({ loginButton: { link: '/login' } }).loginButton).toBeNull();
+    });
+
+    it('applies the configured colours', () => {
+      create({ loginButton: { text: 'Sign in', backgroundColor: '#111', textColor: '#fff' } });
+
+      expect(component.loginButtonStyle).toEqual({ 'background-color': '#111', color: '#fff' });
+    });
+
+    it('leaves the colours to the theme when none are configured', () => {
+      expect(create({ loginButton: { text: 'Sign in' } }).loginButtonStyle).toEqual({});
+    });
   });
 
-  it('uses the header logo, or the branding logo when the header has none', () => {
-    expect(render(header()).querySelector('.header-logo img')!.getAttribute('src')).toBe('logo.svg');
+  describe('menu', () => {
+    it('toggles and closes the mobile menu', () => {
+      create({});
+      expect(component.menuOpen).toBe(false);
 
-    TestBed.resetTestingModule();
-    const config: any = header();
-    config.logo = { active: true };
-    expect(render(config).querySelector('.header-logo img')!.getAttribute('src')).toBe('fallback.svg');
-  });
+      component.toggleMenu();
+      expect(component.menuOpen).toBe(true);
 
-  it('is sticky when configured', () => {
-    expect(render(header()).querySelector('header')!.classList).toContain('is-sticky');
+      component.toggleMenu();
+      expect(component.menuOpen).toBe(false);
+
+      component.toggleMenu();
+      component.closeMenu();
+      expect(component.menuOpen).toBe(false);
+    });
   });
 });

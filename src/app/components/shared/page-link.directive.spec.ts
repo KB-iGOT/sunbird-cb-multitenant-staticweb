@@ -1,96 +1,309 @@
-import { Component } from '@angular/core';
-import { ComponentFixture, TestBed, fakeAsync, flushMicrotasks, tick } from '@angular/core/testing';
-import { InitService } from '../../services/init.service';
-import { PageLink } from '../../models/page-config.interface';
-import { PageLinkDirective, resolvePortalUrl } from './page-link.directive';
+import { PageLinkDirective, isActive, resolvePortalUrl, scrollToSection, writeToClipboard } from './page-link.directive';
 
-@Component({
-  standalone: true,
-  imports: [PageLinkDirective],
-  template: `<a [appPageLink]="link" #pl="pageLink">{{ pl.copied ? pl.copiedLabel : link.label }}</a>`,
-})
-class HostComponent {
-  link: PageLink = {};
-}
+const flushPromises = async (): Promise<void> => {
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve();
+  }
+};
+
+const clickEvent = (): any => ({ preventDefault: jest.fn() });
+
+const setClipboard = (value: any): void => {
+  Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+};
+
+const addSection = (id: string): any => {
+  const section: any = document.createElement('section');
+  section.id = id;
+  section.scrollIntoView = jest.fn();
+  document.body.append(section);
+  return section;
+};
+
+describe('page-link helpers', () => {
+  afterEach(() => {
+    setClipboard(undefined);
+    delete (document as any).execCommand;
+  });
+
+  describe('isActive', () => {
+    it('is false for missing items and items switched off', () => {
+      expect(isActive(null)).toBe(false);
+      expect(isActive(undefined)).toBe(false);
+      expect(isActive({ active: false })).toBe(false);
+    });
+
+    it('is true unless active is false', () => {
+      expect(isActive({})).toBe(true);
+      expect(isActive({ active: true })).toBe(true);
+    });
+  });
+
+  describe('scrollToSection', () => {
+    it('scrolls to the section with or without a leading #', () => {
+      const section = addSection('about');
+
+      scrollToSection('#about');
+      scrollToSection('about');
+
+      expect(section.scrollIntoView).toHaveBeenCalledTimes(2);
+      expect(section.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
+      section.remove();
+    });
+
+    it('does nothing for an empty or unknown id', () => {
+      const getElementById = jest.spyOn(document, 'getElementById');
+
+      expect(() => scrollToSection(null)).not.toThrow();
+      expect(() => scrollToSection(undefined)).not.toThrow();
+      expect(getElementById).not.toHaveBeenCalled();
+      expect(() => scrollToSection('missing')).not.toThrow();
+      expect(getElementById).toHaveBeenCalledWith('missing');
+      getElementById.mockRestore();
+    });
+  });
+
+  describe('writeToClipboard', () => {
+    it('uses the async clipboard api when available', async () => {
+      const writeText = jest.fn().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+
+      await writeToClipboard('hello');
+
+      expect(writeText).toHaveBeenCalledWith('hello');
+    });
+
+    it('falls back to execCommand and removes the textarea', async () => {
+      const execCommand = jest.fn().mockReturnValue(true);
+      (document as any).execCommand = execCommand;
+
+      await expect(writeToClipboard('hello')).resolves.toBeUndefined();
+
+      expect(execCommand).toHaveBeenCalledWith('copy');
+      expect(document.querySelector('textarea')).toBeNull();
+    });
+
+    it('falls back when the clipboard has no writeText', async () => {
+      setClipboard({});
+      (document as any).execCommand = jest.fn().mockReturnValue(true);
+
+      await expect(writeToClipboard('hello')).resolves.toBeUndefined();
+    });
+
+    it('rejects when the browser refuses to copy', async () => {
+      (document as any).execCommand = jest.fn().mockReturnValue(false);
+
+      await expect(writeToClipboard('hello')).rejects.toBeUndefined();
+      expect(document.querySelector('textarea')).toBeNull();
+    });
+  });
+
+  describe('resolvePortalUrl', () => {
+    it('leaves empty and absolute urls alone', () => {
+      expect(resolvePortalUrl('', 'https://portal.org')).toBe('');
+      expect(resolvePortalUrl('https://a.org/x', 'https://portal.org')).toBe('https://a.org/x');
+      expect(resolvePortalUrl('mailto:a@b.org', 'https://portal.org')).toBe('mailto:a@b.org');
+      expect(resolvePortalUrl('//cdn.org/a.png', 'https://portal.org')).toBe('//cdn.org/a.png');
+    });
+
+    it('keeps relative urls when there is no portal url', () => {
+      expect(resolvePortalUrl('/public/faq', '')).toBe('/public/faq');
+    });
+
+    it('joins relative urls to the portal url with a single slash', () => {
+      expect(resolvePortalUrl('/protected/v8', 'https://portal.org/')).toBe('https://portal.org/protected/v8');
+      expect(resolvePortalUrl('protected/v8', 'https://portal.org')).toBe('https://portal.org/protected/v8');
+    });
+  });
+});
 
 describe('PageLinkDirective', () => {
-  let fixture: ComponentFixture<HostComponent>;
+  let directive: PageLinkDirective;
+  let initService: any;
 
-  const render = (link: PageLink): HTMLAnchorElement => {
-    TestBed.configureTestingModule({
-      imports: [HostComponent],
-      providers: [{ provide: InitService, useValue: { appConfig: { portalURL: 'https://portal.example.org/' } } }],
-    });
-    fixture = TestBed.createComponent(HostComponent);
-    fixture.componentInstance.link = link;
-    fixture.detectChanges();
-    return fixture.nativeElement.querySelector('a');
-  };
+  const create = (link: any): PageLinkDirective => {
+    directive = new PageLinkDirective(initService);
+    directive.link = link;
+    directive.ngOnChanges();
+    return directive;
+  }
 
-  const click = (anchor: HTMLAnchorElement): Event => {
-    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
-    anchor.dispatchEvent(event);
-    return event;
-  };
+  beforeEach(() => {
+    jest.useFakeTimers();
+    initService = { appConfig: { portalURL: 'https://portal.example.org/' } };
+  });
 
-  it('points a scroll link at its section and scrolls to it on click', () => {
-    const section = document.createElement('section');
-    section.id = 'about';
-    section.scrollIntoView = jest.fn();
-    document.body.appendChild(section);
+  afterEach(() => {
+    directive.ngOnDestroy();
+    jest.useRealTimers();
+    setClipboard(undefined);
+    delete (document as any).execCommand;
+  });
 
-    const anchor = render({ label: 'About', type: 'scroll', sectionId: 'about' });
-    const event = click(anchor);
+  it('defaults to a navigate link without a link', () => {
+    create(null);
 
-    expect(anchor.getAttribute('href')).toBe('#about');
-    expect(event.defaultPrevented).toBe(true);
-    expect(section.scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    section.remove();
+    expect(directive.type).toBe('navigate');
+    expect(directive.copiedLabel).toBe('Copied!');
+    expect(directive.href).toBeNull();
+    expect(directive.target).toBeNull();
+    expect(directive.rel).toBeNull();
+    expect(directive.role).toBeNull();
+  });
+
+  it('uses the configured copied label', () => {
+    create({ type: 'copy', copiedLabel: 'Done' });
+
+    expect(directive.copiedLabel).toBe('Done');
+  });
+
+  it('points a scroll link at its section id, or at the url', () => {
+    expect(create({ type: 'scroll', sectionId: '#about' }).href).toBe('#about');
+    expect(create({ type: 'scroll', url: 'team' }).href).toBe('#team');
+    expect(create({ type: 'scroll' }).href).toBe('#');
+  });
+
+  it('makes a copy link a button', () => {
+    create({ type: 'copy', copyText: 'x' });
+
+    expect(directive.href).toBe('#');
+    expect(directive.role).toBe('button');
   });
 
   it('resolves a relative navigate url against the portal url, in the same tab', () => {
-    const anchor = render({ label: 'Help', type: 'navigate', url: '/public/faq' });
+    create({ type: 'navigate', url: '/public/faq' });
 
-    expect(anchor.getAttribute('href')).toBe('https://portal.example.org/public/faq');
-    expect(anchor.getAttribute('target')).toBeNull();
+    expect(directive.href).toBe('https://portal.example.org/public/faq');
+    expect(directive.target).toBeNull();
   });
 
-  it('opens newTab links in a new tab', () => {
-    const anchor = render({ label: 'Contact', type: 'newTab', url: 'https://example.org/contact' });
+  it.each(['newTab', 'link'])('opens %s links in a new tab', type => {
+    create({ type, url: 'https://example.org/contact' });
 
-    expect(anchor.getAttribute('href')).toBe('https://example.org/contact');
-    expect(anchor.getAttribute('target')).toBe('_blank');
-    expect(anchor.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(directive.href).toBe('https://example.org/contact');
+    expect(directive.target).toBe('_blank');
+    expect(directive.rel).toBe('noopener noreferrer');
+  });
+
+  it('does not open a new tab without a url', () => {
+    create({ type: 'newTab', url: '' });
+
+    expect(directive.href).toBeNull();
+    expect(directive.target).toBeNull();
+    expect(directive.rel).toBeNull();
+  });
+
+  it('resets the attributes when the link changes', () => {
+    create({ type: 'newTab', url: 'https://example.org' });
+    directive.link = { type: 'navigate', url: 'https://example.org' };
+    directive.ngOnChanges();
+
+    expect(directive.target).toBeNull();
+    expect(directive.rel).toBeNull();
+  });
+
+  it('scrolls to the section on click of a scroll link', () => {
+    const section = addSection('about');
+    const event = clickEvent();
+
+    create({ type: 'scroll', sectionId: 'about' }).onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+
+  it('falls back to the url to scroll to', () => {
+    const section = addSection('team');
+
+    create({ type: 'scroll', url: '#team' }).onClick(clickEvent());
+
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
   });
 
   it('keeps a link without a url from reloading the page', () => {
-    const anchor = render({ label: 'Nothing', type: 'navigate', url: '' });
+    const event = clickEvent();
 
-    expect(anchor.hasAttribute('href')).toBe(false);
-    expect(click(anchor).defaultPrevented).toBe(true);
+    create({ type: 'navigate', url: '' }).onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
   });
 
-  it('copies the text of a copy link and confirms it for a moment', fakeAsync(() => {
+  it('lets the browser follow a link with a url', () => {
+    const event = clickEvent();
+
+    create({ type: 'navigate', url: 'https://example.org' }).onClick(event);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('handles a click without a link', () => {
+    const event = clickEvent();
+    directive = new PageLinkDirective(initService);
+
+    directive.onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+  });
+
+  it('copies the copy text and confirms it for two seconds', async () => {
     const writeText = jest.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    setClipboard({ writeText });
+    const event = clickEvent();
 
-    const anchor = render({ label: '+91-11', type: 'copy', copyText: '+911100', copiedLabel: 'Done' });
-    expect(click(anchor).defaultPrevented).toBe(true);
-    flushMicrotasks();
-    fixture.detectChanges();
+    create({ type: 'copy', label: 'Phone', copyText: '+911100' }).onClick(event);
+    await flushPromises();
 
+    expect(event.preventDefault).toHaveBeenCalled();
     expect(writeText).toHaveBeenCalledWith('+911100');
-    expect(anchor.textContent).toBe('Done');
+    expect(directive.copied).toBe(true);
 
-    tick(2000);
-    fixture.detectChanges();
-    expect(anchor.textContent).toBe('+91-11');
-    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
-  }));
+    jest.advanceTimersByTime(1999);
+    expect(directive.copied).toBe(true);
+    jest.advanceTimersByTime(1);
+    expect(directive.copied).toBe(false);
+  });
 
-  it('leaves absolute urls alone', () => {
-    expect(resolvePortalUrl('https://a.org/x', 'https://portal.org')).toBe('https://a.org/x');
-    expect(resolvePortalUrl('mailto:a@b.org', 'https://portal.org')).toBe('mailto:a@b.org');
-    expect(resolvePortalUrl('protected/v8/resource', 'https://portal.org/')).toBe('https://portal.org/protected/v8/resource');
+  it('copies the label, then the url, when there is no copy text', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    setClipboard({ writeText });
+
+    create({ type: 'copy', label: 'Phone' }).onClick(clickEvent());
+    create({ type: 'copy', url: 'https://a.org' }).onClick(clickEvent());
+    await flushPromises();
+
+    expect(writeText).toHaveBeenNthCalledWith(1, 'Phone');
+    expect(writeText).toHaveBeenNthCalledWith(2, 'https://a.org');
+  });
+
+  it('does nothing when there is nothing to copy', async () => {
+    const writeText = jest.fn().mockResolvedValue(undefined);
+    setClipboard({ writeText });
+
+    create({ type: 'copy' }).onClick(clickEvent());
+    await flushPromises();
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(directive.copied).toBe(false);
+  });
+
+  it('does not confirm the copy when the browser refuses it', async () => {
+    setClipboard({ writeText: jest.fn().mockRejectedValue(new Error('denied')) });
+
+    create({ type: 'copy', copyText: 'x' }).onClick(clickEvent());
+    await flushPromises();
+
+    expect(directive.copied).toBe(false);
+  });
+
+  it('clears the pending copied timeout on destroy', () => {
+    const clearTimeoutSpy = jest.spyOn(globalThis, 'clearTimeout');
+    create({ type: 'copy' });
+
+    directive.ngOnDestroy();
+
+    expect(clearTimeoutSpy).toHaveBeenCalled();
+    clearTimeoutSpy.mockRestore();
   });
 });

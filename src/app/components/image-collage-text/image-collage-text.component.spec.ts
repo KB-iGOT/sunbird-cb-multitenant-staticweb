@@ -1,68 +1,91 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ImageCollageTextComponent } from './image-collage-text.component';
 
 describe('ImageCollageTextComponent', () => {
-  let fixture: ComponentFixture<ImageCollageTextComponent>;
+  let component: ImageCollageTextComponent;
 
-  const render = (data: any, styleData: any = {}): HTMLElement => {
-    TestBed.configureTestingModule({ imports: [ImageCollageTextComponent] });
-    fixture = TestBed.createComponent(ImageCollageTextComponent);
-    fixture.componentRef.setInput('section', {
-      sectionId: 'about',
-      sectionType: 'imageCollageWithText',
-      badge: { active: true, text: 'Why DPI?' },
-      title: 'A Shared Digital Foundation',
-      styleData,
-      data,
-    });
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (section: any): ImageCollageTextComponent => {
+    component = new ImageCollageTextComponent();
+    component.section = section;
+    component.ngOnChanges();
+    return component;
   };
 
-  it('renders the paragraphs, highlight and images in their positions', () => {
-    const element = render({
-      paragraphs: [{ active: true, text: 'First' }, { active: false, text: 'Hidden' }, { active: true, text: 'Second' }],
-      highlightText: { active: true, text: 'Proven in India.' },
+  const section = (data: any = {}, styleData: any = {}): any => ({
+    sectionId: 'about',
+    sectionType: 'imageCollageWithText',
+    styleData,
+    data,
+  });
+
+  it('keeps at most three active images and places them left, center and right in order', () => {
+    create(section({
       images: [
-        { active: true, url: '1.jpg', position: 'left' },
-        { active: true, url: '2.jpg', position: 'center' },
-        { active: true, url: '3.jpg' },
+        { url: 'a.png' },
+        { url: 'hidden.png', active: false },
+        { url: 'b.png', position: 'diagonal' },
+        { url: 'c.png' },
+        { url: 'd.png' },
       ],
-    });
+    }));
 
-    expect(element.querySelector('.section-title')!.textContent).toBe('A Shared Digital Foundation');
-    expect(element.querySelector('.highlight-text')!.textContent).toBe('Proven in India.');
-    expect(element.textContent).not.toContain('Hidden');
-    const images = Array.from(element.querySelectorAll('.collage-image'));
-    expect(images.map(image => image.className.match(/pos-(\w+)/)![1])).toEqual(['left', 'center', 'right']);
+    expect(component.images.map(image => image.url)).toEqual(['a.png', 'b.png', 'c.png']);
+    expect(component.images.map(image => image.position)).toEqual(['left', 'center', 'right']);
   });
 
-  it('draws the photos as tall ovals, or rounded rectangles when asked', () => {
-    const element = render({
-      images: [
-        { active: true, url: '1.jpg', shape: 'circle' },
-        { active: true, url: '2.jpg', shape: 'rounded' },
-        { active: true, url: '3.jpg', caption: 'Training' },
-      ],
-    });
-    const images = Array.from(element.querySelectorAll('.collage-image'));
+  it('keeps a valid configured position', () => {
+    create(section({ images: [{ url: 'a.png', position: 'right' }] }));
 
-    expect(images.map(image => image.classList.contains('shape-rounded'))).toEqual([false, true, false]);
-    expect(images[2].querySelector('.collage-caption')!.textContent).toBe('Training');
+    expect(component.images[0].position).toBe('right');
   });
 
-  it('puts the collage on the right when configured', () => {
-    const element = render({ images: [{ active: true, url: '1.jpg' }] }, { imagePosition: 'right' });
+  it('draws rounded, square and rectangle shapes as rounded rectangles, anything else as an oval', () => {
+    create(section({
+      images: [{ shape: 'Rounded' }, { shape: 'circle' }, {}],
+    }));
 
-    expect(element.querySelector('.collage-grid')!.classList).toContain('images-right');
+    expect(component.images.map(image => image.rounded)).toEqual([true, false, false]);
   });
 
-  it('shows the call to action only when it is enabled', () => {
-    let element = render({ ctaLink: 'https://a.org', ctaText: 'Know more', activeCTAlink: false });
-    expect(element.querySelector('.custom-program-btn')).toBeNull();
+  it('keeps active paragraphs with text and an active highlight with text', () => {
+    create(section({
+      paragraphs: [{ text: 'One' }, { text: '' }, { text: 'Hidden', active: false }],
+      highlightText: { text: 'Highlight' },
+    }));
 
-    TestBed.resetTestingModule();
-    element = render({ ctaLink: 'https://a.org', ctaText: 'Know more', activeCTAlink: true });
-    expect(element.querySelector('.custom-program-btn')!.getAttribute('href')).toBe('https://a.org');
+    expect(component.paragraphs).toEqual([{ text: 'One' }]);
+    expect(component.highlight).toEqual({ text: 'Highlight' });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['inactive', { active: false, text: 'x' }],
+    ['empty', { text: '' }],
+  ])('has no highlight when it is %s', (_case, highlightText) => {
+    expect(create(section({ highlightText })).highlight).toBeNull();
+  });
+
+  it('renders nothing without a section', () => {
+    create(null);
+
+    expect(component.images).toEqual([]);
+    expect(component.paragraphs).toEqual([]);
+    expect(component.highlight).toBeNull();
+    expect(component.data).toEqual({});
+    expect(component.style).toEqual({});
+    expect(component.showCta).toBe(false);
+  });
+
+  it('exposes the section data and style', () => {
+    create(section({ title: 'About' }, { backgroundColor: '#fff' }));
+
+    expect(component.data).toEqual({ title: 'About' });
+    expect(component.style).toEqual({ backgroundColor: '#fff' });
+  });
+
+  it('shows the call to action only with a link that is not switched off', () => {
+    expect(create(section({ ctaLink: '/join' })).showCta).toBe(true);
+    expect(create(section({ ctaLink: '/join', activeCTAlink: true })).showCta).toBe(true);
+    expect(create(section({ ctaLink: '/join', activeCTAlink: false })).showCta).toBe(false);
+    expect(create(section({})).showCta).toBe(false);
   });
 });

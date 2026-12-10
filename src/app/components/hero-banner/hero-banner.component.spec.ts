@@ -1,92 +1,103 @@
-import { Component, Input } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { SectionBadgeComponent } from '../section-badge/section-badge.component';
 import { HeroBannerComponent } from './hero-banner.component';
+import { SectionBadgeComponent } from '../section-badge/section-badge.component';
 
-@Component({ selector: 'sb-uic-sliders', standalone: true, template: '' })
-class SlidersStubComponent {
-  @Input() widgetData: any;
-  @Input() styleData: any;
-}
+jest.mock('@sunbird-cb/consumption', () => ({ SlidersLibModule: jest.fn() }));
 
 describe('HeroBannerComponent', () => {
-  let fixture: ComponentFixture<HeroBannerComponent>;
+  let component: HeroBannerComponent;
 
-  const section = (): any => ({
-    sectionId: 'hero',
-    sectionType: 'heroBanner',
-    badge: { active: true, text: 'MADE IN INDIA' },
-    title: 'Line one\nLine two',
-    description: 'Description',
-    descriptionActive: true,
-    styleData: { backgroundColor: '#0C1F45', bottomShape: 'wave', bottomShapeColor: '#F2F5FA' },
-    data: {
-      sliderData: {
-        active: true,
-        styleData: { arrowsPlacement: 'bottom-right' },
-        sliders: [
-          { active: true, banners: { xl: 'a.webp' } },
-          { active: false, banners: { xl: 'b.webp' } },
-          { active: true, banners: { m: 'c.webp', xl: 'c-xl.webp' } },
-        ],
-      },
-      statistics: [
-        { value: '20 Million+', label: 'Registered Users', active: true },
-        { value: 'x', label: 'Hidden', active: false },
-      ],
-    },
-  });
-
-  const render = (config: any): HTMLElement => {
-    TestBed.configureTestingModule({ imports: [HeroBannerComponent] });
-    TestBed.overrideComponent(HeroBannerComponent, {
-      set: { imports: [CommonModule, SectionBadgeComponent, SlidersStubComponent] },
-    });
-    fixture = TestBed.createComponent(HeroBannerComponent);
-    fixture.componentRef.setInput('section', config);
-    fixture.detectChanges();
-    return fixture.nativeElement;
+  const create = (section: any): HeroBannerComponent => {
+    component = new HeroBannerComponent();
+    component.section = section;
+    component.ngOnChanges();
+    return component;
   };
 
-  it('renders the badge, title and description', () => {
-    const element = render(section());
-
-    expect(element.querySelector('.section-badge')!.textContent).toContain('MADE IN INDIA');
-    expect(element.querySelector('.hero-title')!.textContent).toBe('Line one\nLine two');
-    expect(element.querySelector('.hero-description')!.textContent!.trim()).toBe('Description');
+  const section = (data: any = {}, styleData: any = {}): any => ({
+    sectionId: 'hero',
+    sectionType: 'heroBanner',
+    styleData,
+    data,
   });
 
-  it('passes the active slides to the slider, every banner size filled', () => {
-    render(section());
-    const slider = fixture.debugElement.query(debug => debug.name === 'sb-uic-sliders').componentInstance;
+  it('keeps the active slides and fills missing banner sizes from the largest one', () => {
+    create(section({
+      sliderData: {
+        styleData: { height: 400 },
+        sliders: [
+          { title: 'One', banners: { l: '/l.png', xs: '/xs.png' } },
+          { title: 'Hidden', active: false, banners: { xl: '/xl.png' } },
+          { title: 'Two', banners: {} },
+          { title: 'Three' },
+        ],
+      },
+    }));
 
-    expect(slider.widgetData.length).toBe(2);
-    expect(slider.widgetData[0].banners).toEqual({ xs: 'a.webp', s: 'a.webp', m: 'a.webp', l: 'a.webp', xl: 'a.webp', xxl: 'a.webp' });
-    expect(slider.widgetData[1].banners.m).toBe('c.webp');
-    expect(slider.widgetData[1].banners.xs).toBe('c-xl.webp');
-    expect(slider.styleData).toEqual({ arrowsPlacement: 'bottom-right' });
+    expect(component.sliders.map(slide => slide.title)).toEqual(['One', 'Two', 'Three']);
+    expect(component.sliders[0].banners).toEqual({
+      xs: '/xs.png',
+      s: '/l.png',
+      m: '/l.png',
+      l: '/l.png',
+      xl: '/l.png',
+      xxl: '/l.png',
+    });
+    expect(component.sliders[1].banners).toEqual({});
+    expect(component.sliders[2].banners).toEqual({});
+    expect(component.sliderStyle).toEqual({ height: 400 });
   });
 
-  it('does not change the configuration it was given', () => {
-    const config = section();
-    render(config);
+  it.each([
+    ['xl', { xl: '/xl.png' }],
+    ['m', { m: '/m.png' }],
+    ['s', { s: '/s.png' }],
+    ['xxl', { xxl: '/xxl.png' }],
+  ])('falls back to the %s banner', (size, banners) => {
+    create(section({ sliderData: { sliders: [{ banners }] } }));
 
-    expect(config.data.sliderData.sliders[0].banners).toEqual({ xl: 'a.webp' });
+    expect(component.sliders[0].banners.xs).toBe(`/${size}.png`);
+    expect(component.sliders[0].banners.xxl).toBe(`/${size}.png`);
   });
 
-  it('renders the active statistics and the wave', () => {
-    const element = render(section());
+  it('shows no slides when the slider is inactive', () => {
+    create(section({ sliderData: { active: false, sliders: [{ banners: { xl: '/xl.png' } }] } }));
 
-    expect(element.querySelectorAll('.stat-counter').length).toBe(1);
-    expect(element.querySelector('.stat-value')!.textContent).toBe('20 Million+');
-    expect(element.querySelector('.hero-wave path')!.getAttribute('fill')).toBe('#F2F5FA');
+    expect(component.sliders).toEqual([]);
   });
 
-  it('hides the slider when it is inactive', () => {
-    const config = section();
-    config.data.sliderData.active = false;
+  it('handles a slider without slides or style', () => {
+    create(section({ sliderData: {} }));
 
-    expect(render(config).querySelector('sb-uic-sliders')).toBeNull();
+    expect(component.sliders).toEqual([]);
+    expect(component.sliderStyle).toEqual({});
+  });
+
+  it('keeps the active statistics', () => {
+    create(section({ statistics: [{ value: '10', label: 'A' }, { value: '20', label: 'B', active: false }] }));
+
+    expect(component.statistics).toEqual([{ value: '10', label: 'A' }]);
+  });
+
+  it('renders nothing without a section', () => {
+    create(null);
+
+    expect(component.sliders).toEqual([]);
+    expect(component.sliderStyle).toEqual({});
+    expect(component.statistics).toEqual([]);
+    expect(component.style).toEqual({});
+  });
+
+  it('exposes the section style', () => {
+    expect(create(section({}, { textColor: '#fff' })).style).toEqual({ textColor: '#fff' });
+  });
+});
+
+describe('SectionBadgeComponent', () => {
+  it('has no badge by default and keeps the badge it is given', () => {
+    const badge = new SectionBadgeComponent();
+    expect(badge.badge).toBeNull();
+
+    badge.badge = { active: true, text: 'NEW' };
+    expect(badge.badge).toEqual({ active: true, text: 'NEW' });
   });
 });
