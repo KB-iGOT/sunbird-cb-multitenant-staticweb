@@ -2,7 +2,7 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { PageButton, PageHeader, PageLink } from '../../models/page-config.interface';
-import { PageLinkDirective, firstNonEmpty, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, isActive, nonEmpty } from '../shared/page-link.directive';
 
 /** Link types the header renders; the language pickers are not part of this header. */
 const HEADER_LINK_TYPES = ['scroll', 'navigate', 'newTab', 'link', 'copy'];
@@ -30,18 +30,18 @@ export class PageHeaderComponent implements OnChanges {
 
   ngOnChanges(): void {
     const header = this.header ?? {};
-    // empty strings from the config count as missing, so ternaries are used instead of `??` below
+    // empty strings from the config count as missing, hence nonEmpty() before `??` below
     this.navItems = (header.navigation ?? []).filter(nav =>
       isActive(nav) && HEADER_LINK_TYPES.includes(nav.type ? String(nav.type) : 'navigate'));
 
     const logo = header.logo;
-    const logoImage = logo?.image ? logo.image : this.fallbackLogo;
+    const logoImage = nonEmpty(logo?.image) ?? this.fallbackLogo;
     this.logoImage = isActive(logo) ? logoImage : '';
     this.logoLink = logo?.link ? { url: logo.link, type: 'navigate' } : null;
 
     const button = header.loginButton;
     this.loginButton = isActive(button) && button?.text
-      ? { ...button, url: firstNonEmpty(button.link, button.url), type: firstNonEmpty(button.type, 'navigate') }
+      ? { ...button, url: nonEmpty(button.link) ?? button.url, type: nonEmpty(button.type) ?? 'navigate' }
       : null;
     this.loginButtonStyle = {};
     if (button?.backgroundColor) {

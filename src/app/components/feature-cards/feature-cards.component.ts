@@ -10,7 +10,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FeatureCard, FeatureCardsData, FeatureCardsStyle, PageLink, PageSection } from '../../models/page-config.interface';
 import { SectionBadgeComponent } from '../section-badge/section-badge.component';
-import { PageLinkDirective, firstNonEmpty, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, isActive, nonEmpty } from '../shared/page-link.directive';
 
 type DisplayCard = FeatureCard & { pageLink: PageLink | null };
 
@@ -80,7 +80,7 @@ export class FeatureCardsComponent implements OnChanges, OnDestroy {
     this.cards = cards.filter(isActive).map(card => ({
       ...card,
       // an empty link type opens a new tab too
-      pageLink: card.link ? { url: card.link, type: firstNonEmpty(card.linkType, 'newTab') } : null,
+      pageLink: card.link ? { url: card.link, type: nonEmpty(card.linkType) ?? 'newTab' } : null,
     }));
     // rendered once first; refresh() measures and switches to looping if needed
     this.setLooping(false);

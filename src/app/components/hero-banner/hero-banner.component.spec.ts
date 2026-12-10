@@ -59,6 +59,14 @@ describe('HeroBannerComponent', () => {
     expect(component.sliders[0].banners.xxl).toBe(`/${size}.png`);
   });
 
+  it('treats empty banner urls as missing, both for the fallback and the sizes it fills', () => {
+    create(section({ sliderData: { sliders: [{ banners: { xl: '', l: '/l.png', m: '' } }] } }));
+
+    expect(component.sliders[0].banners).toEqual({
+      xs: '/l.png', s: '/l.png', m: '/l.png', l: '/l.png', xl: '/l.png', xxl: '/l.png',
+    });
+  });
+
   it('shows no slides when the slider is inactive', () => {
     create(section({ sliderData: { active: false, sliders: [{ banners: { xl: '/xl.png' } }] } }));
 

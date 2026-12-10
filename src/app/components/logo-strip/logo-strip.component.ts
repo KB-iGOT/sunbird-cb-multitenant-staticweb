@@ -3,7 +3,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { LogoStripData, LogoStripStyle, PageLink, PageSection, StripLogo } from '../../models/page-config.interface';
-import { PageLinkDirective, firstNonEmpty, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, isActive, nonEmpty } from '../shared/page-link.directive';
 
 type CarouselLogo = StripLogo & { pageLink: PageLink | null };
 
@@ -61,7 +61,7 @@ export class LogoStripComponent implements OnChanges, AfterViewInit, OnDestroy {
     this.logos = logos
       .filter(logo => isActive(logo) && !!logo.image)
       // an empty link type opens a new tab too
-      .map(logo => ({ ...logo, pageLink: logo.url ? { url: logo.url, type: firstNonEmpty(logo.type, 'newTab') } : null }));
+      .map(logo => ({ ...logo, pageLink: logo.url ? { url: logo.url, type: nonEmpty(logo.type) ?? 'newTab' } : null }));
     this.trackLogos = this.buildTrack();
     this.start();
   }

@@ -1,5 +1,5 @@
 import {
-  PageLinkDirective, firstNonEmpty, isActive, resolvePortalUrl, scrollToSection, writeToClipboard,
+  PageLinkDirective, isActive, nonEmpty, resolvePortalUrl, scrollToSection, trimTrailingSlashes, writeToClipboard,
 } from './page-link.directive';
 
 const flushPromises = async (): Promise<void> => {
@@ -23,16 +23,31 @@ const addSection = (id: string): any => {
 };
 
 describe('page-link helpers', () => {
-  describe('firstNonEmpty', () => {
-    it('returns the first value that is set and not empty', () => {
-      expect(firstNonEmpty('a', 'b')).toBe('a');
-      expect(firstNonEmpty('', 'b')).toBe('b');
-      expect(firstNonEmpty(undefined, null, '', 'c')).toBe('c');
+  describe('nonEmpty', () => {
+    it('keeps a value that is set', () => {
+      expect(nonEmpty('a')).toBe('a');
+      expect(nonEmpty(' ')).toBe(' ');
     });
 
-    it('is undefined when every value is missing or empty', () => {
-      expect(firstNonEmpty('', null, undefined)).toBeUndefined();
-      expect(firstNonEmpty()).toBeUndefined();
+    it.each([[''], [null], [undefined]])('turns %p into undefined so `??` falls back', value => {
+      expect(nonEmpty(value)).toBeUndefined();
+      expect(nonEmpty(value) ?? 'fallback').toBe('fallback');
+    });
+  });
+
+  describe('trimTrailingSlashes', () => {
+    it.each([
+      ['https://portal.org/', 'https://portal.org'],
+      ['https://portal.org///', 'https://portal.org'],
+      ['https://portal.org', 'https://portal.org'],
+      ['/', ''],
+      ['', ''],
+    ])('trims %p to %p', (url, expected) => {
+      expect(trimTrailingSlashes(url)).toBe(expected);
+    });
+
+    it('handles a long run of slashes quickly', () => {
+      expect(trimTrailingSlashes(`a${'/'.repeat(100000)}`)).toBe('a');
     });
   });
 

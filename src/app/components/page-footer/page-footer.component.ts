@@ -1,7 +1,7 @@
 import { Component, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { PageFooter, PageLink } from '../../models/page-config.interface';
-import { PageLinkDirective, isActive } from '../shared/page-link.directive';
+import { PageLinkDirective, isActive, nonEmpty } from '../shared/page-link.directive';
 
 const FOOTER_ALIGN: { [align: string]: string } = {
   left: 'left center',
@@ -33,7 +33,7 @@ export class PageFooterComponent implements OnChanges {
     this.links = (footer.links || []).filter(link => isActive(link) && !!link.label);
     this.socialLinks = (footer.socialLinks || []).filter(link => isActive(link) && !!link.url);
     // an empty logo image falls back too
-    const logo = footer.logo?.image ? footer.logo.image : this.fallbackLogo;
+    const logo = nonEmpty(footer.logo?.image) ?? this.fallbackLogo;
     this.logoImage = isActive(footer.logo) ? logo : '';
     this.imageStyle = this.showImage ? PageFooterComponent.buildImageStyle(footer.image ?? {}) : {};
   }
@@ -72,7 +72,7 @@ export class PageFooterComponent implements OnChanges {
     return {
       height: `${height}px`,
       // an empty fit falls back to contain too
-      'object-fit': image.fit ? image.fit : 'contain',
+      'object-fit': nonEmpty(image.fit) ?? 'contain',
       'object-position': FOOTER_ALIGN[image.align ?? 'center'] ?? FOOTER_ALIGN.center,
     };
   }

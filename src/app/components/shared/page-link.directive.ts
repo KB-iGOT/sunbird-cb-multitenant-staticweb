@@ -13,11 +13,20 @@ export function isActive(item: { active?: boolean } | null | undefined): boolean
 }
 
 /**
- * The first value that is set and not empty. Config fields often come as "" when unset,
- * which `??` would keep, so this is used where an empty string must fall back too.
+ * The value, or undefined when it is missing or an empty string. Config fields often come
+ * as "" when unset, which `??` alone would keep: `nonEmpty(value) ?? fallback` falls back for both.
  */
-export function firstNonEmpty<T>(...values: (T | null | undefined)[]): T | undefined {
-  return values.find(Boolean) ?? undefined;
+export function nonEmpty<T extends string>(value: T | null | undefined): T | undefined {
+  return value === '' ? undefined : value ?? undefined;
+}
+
+/** The url without trailing slashes (a loop, not a regex, so it cannot backtrack). */
+export function trimTrailingSlashes(url: string): string {
+  let end = url.length;
+  while (end > 0 && url[end - 1] === '/') {
+    end--;
+  }
+  return url.slice(0, end);
 }
 
 /** Smooth scrolls to the element with this id, with or without a leading '#'. */
@@ -60,7 +69,7 @@ export function resolvePortalUrl(url: string, portalUrl: string): string {
   if (!url || ABSOLUTE_URL.test(url) || !portalUrl) {
     return url;
   }
-  return `${portalUrl.replace(/\/+$/, '')}/${url.replace(/^\/+/, '')}`;
+  return `${trimTrailingSlashes(portalUrl)}/${url.replace(/^\/+/, '')}`;
 }
 
 /**
@@ -86,13 +95,13 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
 
   constructor(private readonly initService: InitService) {}
 
-  // empty strings from the config count as missing, so ternaries are used instead of `??` below
+  // empty strings from the config count as missing, hence nonEmpty() before `??` below
   get type(): string {
-    return this.link?.type ? String(this.link.type) : 'navigate';
+    return String(nonEmpty(this.link?.type) ?? 'navigate');
   }
 
   get copiedLabel(): string {
-    return this.link?.copiedLabel ? this.link.copiedLabel : DEFAULT_COPIED_LABEL;
+    return nonEmpty(this.link?.copiedLabel) ?? DEFAULT_COPIED_LABEL;
   }
 
   ngOnChanges(): void {
@@ -104,7 +113,7 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
 
     switch (this.type) {
       case 'scroll':
-        this.href = `#${(link.sectionId ? link.sectionId : url).replace(/^#/, '')}`;
+        this.href = `#${(nonEmpty(link.sectionId) ?? url).replace(/^#/, '')}`;
         break;
       case 'copy':
         this.href = '#';
@@ -128,7 +137,7 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
     const link = this.link ?? {};
     if (this.type === 'scroll') {
       event.preventDefault();
-      scrollToSection(link.sectionId ? link.sectionId : link.url);
+      scrollToSection(nonEmpty(link.sectionId) ?? link.url);
     } else if (this.type === 'copy') {
       event.preventDefault();
       // the first non-empty of copy text, label and url

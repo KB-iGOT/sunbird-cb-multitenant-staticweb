@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { SlidersLibModule } from '@sunbird-cb/consumption';
 import { HeroBannerData, HeroBannerStyle, HeroStatistic, PageSection } from '../../models/page-config.interface';
 import { SectionBadgeComponent } from '../section-badge/section-badge.component';
-import { isActive } from '../shared/page-link.directive';
+import { isActive, nonEmpty } from '../shared/page-link.directive';
 
 const BANNER_SIZES = ['xs', 's', 'm', 'l', 'xl', 'xxl'];
 
@@ -46,9 +46,7 @@ export class HeroBannerComponent implements OnChanges {
     const fallback = [banners.xl, banners.l, banners.m, banners.s, banners.xs, banners.xxl].find(Boolean);
     if (fallback) {
       BANNER_SIZES.forEach(size => {
-        if (!banners[size]) {
-          banners[size] = fallback;
-        }
+        banners[size] = nonEmpty(banners[size]) ?? fallback;
       });
     }
     return { ...slide, banners };

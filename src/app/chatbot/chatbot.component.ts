@@ -208,9 +208,7 @@ export class ChatbotComponent implements OnDestroy {
   }
 
   setFeedback(message: ChatMessage, feedback: 'up' | 'down') {
-    if (!message.feedback) {
-      message.feedback = feedback
-    }
+    message.feedback ??= feedback
   }
 
   /* --- Voice input --- */
