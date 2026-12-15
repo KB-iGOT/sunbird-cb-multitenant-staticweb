@@ -3,13 +3,12 @@ import { CommonModule } from '@angular/common';
 import { InitService } from '../../services/init.service';
 import { TenantPartnerWithUs } from '../../models/tenant.interface';
 
-/** Doodle pattern behind the page, the same one the contact-us page uses. */
-export const DEFAULT_PARTNER_BACKGROUND = 'assets/images/partner-with-us/background-clip.svg';
-
 /**
  * Partner-with-us page, laid out like the contact-us page: the `partnerWithUs`
  * title as the page heading, then a white card with an email icon and one
- * paragraph per description entry, on a tinted, patterned background.
+ * paragraph per description entry, on a tinted background. The pattern
+ * (`backgroundClip`) and the icon (`emailIcon`) are urls from the configuration,
+ * each left out when it is not configured.
  * Reads the configuration loaded by InitService (APP_INITIALIZER).
  */
 @Component({
@@ -23,6 +22,7 @@ export class PartnerWithUsComponent implements OnInit {
   title = '';
   descriptions: string[] = [];
   backgroundImage = '';
+  emailIcon = '';
 
   constructor(private readonly initService: InitService) {}
 
@@ -34,6 +34,7 @@ export class PartnerWithUsComponent implements OnInit {
     this.descriptions = Array.isArray(config.description)
       ? config.description.filter(line => typeof line === 'string' && line.trim() !== '')
       : [];
-    this.backgroundImage = `url("${config.backgroundImage || DEFAULT_PARTNER_BACKGROUND}")`;
+    this.backgroundImage = config.backgroundClip ? `url("${config.backgroundClip}")` : '';
+    this.emailIcon = config.emailIcon || '';
   }
 }

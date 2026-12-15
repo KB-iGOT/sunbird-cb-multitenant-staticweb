@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { InitService } from '../../services/init.service';
-import { DEFAULT_PARTNER_BACKGROUND, PartnerWithUsComponent } from './partner-with-us.component';
+import { PartnerWithUsComponent } from './partner-with-us.component';
+
+const BACKGROUND_CLIP = 'https://portal.example.org/content-store/orgStore/1/background-clip.svg';
+const EMAIL_ICON = 'https://portal.example.org/content-store/orgStore/1/email.svg';
 
 describe('PartnerWithUsComponent', () => {
   let fixture: ComponentFixture<PartnerWithUsComponent>;
@@ -31,11 +34,22 @@ describe('PartnerWithUsComponent', () => {
       .toEqual(['First line', 'Second line']);
   });
 
-  it('shows the email icon in the card', () => {
-    create({ partnerWithUs: { tittle: 'Partner', description: ['Text'] } });
+  it('shows the configured email icon in the card', () => {
+    const component = create({ partnerWithUs: { tittle: 'Partner', description: ['Text'], emailIcon: EMAIL_ICON } });
 
-    expect(query('.partner-with-us__card .partner-with-us__icon img')?.getAttribute('src'))
-      .toBe('assets/images/partner-with-us/email.svg');
+    expect(component.emailIcon).toBe(EMAIL_ICON);
+    expect(query('.partner-with-us__card .partner-with-us__icon img')?.getAttribute('src')).toBe(EMAIL_ICON);
+  });
+
+  it.each([
+    ['missing', {}],
+    ['empty', { emailIcon: '' }],
+  ])('shows no icon when the email icon is %s', (_case, icon) => {
+    const component = create({ partnerWithUs: { tittle: 'Partner', description: ['Text'], ...icon } });
+
+    expect(component.emailIcon).toBe('');
+    expect(query('.partner-with-us__icon')).toBeNull();
+    expect(query('.partner-with-us__card')).not.toBeNull();
   });
 
   it('shows the title without a card when there is no description', () => {
@@ -94,20 +108,20 @@ describe('PartnerWithUsComponent', () => {
     expect(query('.partner-with-us__card')).toBeNull();
   });
 
-  it('uses the configured background image', () => {
-    const component = create({ partnerWithUs: { tittle: 'Partner', backgroundImage: '/assets/bg.png' } });
+  it('uses the configured background clip as the background pattern', () => {
+    const component = create({ partnerWithUs: { tittle: 'Partner', backgroundClip: BACKGROUND_CLIP } });
 
-    expect(component.backgroundImage).toBe('url("/assets/bg.png")');
-    expect(query('.partner-with-us__background')?.style.backgroundImage).toContain('/assets/bg.png');
+    expect(component.backgroundImage).toBe(`url("${BACKGROUND_CLIP}")`);
+    expect(query('.partner-with-us__background')?.style.backgroundImage).toContain(BACKGROUND_CLIP);
   });
 
   it.each([
-    ['none is configured', { tittle: 'Partner' }],
-    ['the configured one is empty', { tittle: 'Partner', backgroundImage: '' }],
-  ])('uses the bundled pattern when %s', (_case, partnerWithUs) => {
+    ['missing', { tittle: 'Partner' }],
+    ['empty', { tittle: 'Partner', backgroundClip: '' }],
+  ])('sets no background pattern when the background clip is %s', (_case, partnerWithUs) => {
     const component = create({ partnerWithUs });
 
-    expect(component.backgroundImage).toBe(`url("${DEFAULT_PARTNER_BACKGROUND}")`);
-    expect(query('.partner-with-us__background')?.style.backgroundImage).toContain(DEFAULT_PARTNER_BACKGROUND);
+    expect(component.backgroundImage).toBe('');
+    expect(query('.partner-with-us__background')?.style.backgroundImage).toBe('');
   });
 });

@@ -1,12 +1,12 @@
 <section class="partner-with-us">
-  <div class="partner-with-us__background" [style.background-image]="backgroundImage" aria-hidden="true"></div>
+  <div class="partner-with-us__background" [style.background-image]="backgroundImage || null" aria-hidden="true"></div>
 
   <h1 class="partner-with-us__title" *ngIf="title">{{ title }}</h1>
 
   <div class="partner-with-us__cards" *ngIf="descriptions.length">
     <div class="partner-with-us__card">
-      <div class="partner-with-us__icon">
-        <img src="assets/images/partner-with-us/email.svg" alt="" />
+      <div class="partner-with-us__icon" *ngIf="emailIcon">
+        <img [src]="emailIcon" alt="" />
       </div>
       <p class="partner-with-us__description" *ngFor="let line of descriptions">{{ line }}</p>
     </div>

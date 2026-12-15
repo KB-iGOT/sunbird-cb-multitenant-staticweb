@@ -297,8 +297,10 @@ export interface TenantPartnerWithUs {
   title?: string;
   /** Card text, one paragraph per entry. Empty entries are skipped. */
   description?: string[];
-  /** Pattern image shown faded behind the page. Defaults to the bundled doodle pattern. */
-  backgroundImage?: string;
+  /** Url of the pattern image shown faded behind the page. No pattern when missing. */
+  backgroundClip?: string;
+  /** Url of the icon at the top of the card. No icon when missing. */
+  emailIcon?: string;
 }
 
 export interface TenantConfig {
