@@ -3,6 +3,7 @@ import { of, throwError } from 'rxjs'
 import { SbUiResolverService } from '@sunbird-cb/resolver-v2'
 import { environment } from 'src/environments/environment'
 import { InitService } from './init.service'
+import { SHOW_ACCESSIBILITY_ICON_CLASS } from './accessibility-widget'
 
 describe('InitService', () => {
   let service: InitService
@@ -27,7 +28,10 @@ describe('InitService', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    jest.restoreAllMocks()
+    document.body.classList.remove(SHOW_ACCESSIBILITY_ICON_CLASS)
+  })
 
   it('posts form read requests to the form api', () => {
     http.post.mockReturnValue(of('response'))
@@ -160,12 +164,20 @@ describe('InitService', () => {
       expect(await subTypeFor('/', 'acme.example.org')).toBe('acme')
     })
 
+    it('is the tenant id in front of a page path', async () => {
+      expect(await subTypeFor('/iiidem/partner-with-us', 'acme.example.org')).toBe('iiidem')
+    })
+
+    it('is the subdomain when the path is a page, not a tenant id', async () => {
+      expect(await subTypeFor('/partner-with-us', 'acme.example.org')).toBe('acme')
+    })
+
     it.each([
       ['localhost', 'localhost'],
       ['www', 'www.example.org'],
       ['an empty host', ''],
-    ])('falls back to adikarmayogi on %s', async (_case, hostname) => {
-      expect(await subTypeFor('/', hostname)).toBe('adikarmayogi')
+    ])('falls back to experience on %s', async (_case, hostname) => {
+      expect(await subTypeFor('/', hostname)).toBe('experience')
     })
   })
 
@@ -220,6 +232,43 @@ describe('InitService', () => {
 
       expect(http.post).not.toHaveBeenCalled()
       expect(service.baseUrl).toBe('https://direct.org')
+    })
+  })
+
+  describe('accessibility widget', () => {
+    const iconShown = () => document.body.classList.contains(SHOW_ACCESSIBILITY_ICON_CLASS)
+
+    it('shows the floating icon when the loaded configuration asks for it', async () => {
+      http.post.mockReturnValue(formResponse({ accessibilityWidget: { showFloatingIcon: true } }))
+
+      await service.init()
+
+      expect(iconShown()).toBe(true)
+    })
+
+    it('keeps the floating icon hidden when the configuration does not set it', async () => {
+      http.post.mockReturnValue(formResponse({ name: 'tenant' }))
+
+      await service.init()
+
+      expect(iconShown()).toBe(false)
+    })
+
+    it('hides the floating icon again when a later configuration turns it off', async () => {
+      await (service as any).setConfiDetails({ accessibilityWidget: { showFloatingIcon: true } })
+      expect(iconShown()).toBe(true)
+
+      await (service as any).setConfiDetails({ accessibilityWidget: { showFloatingIcon: false } })
+      expect(iconShown()).toBe(false)
+    })
+
+    it('applies the flag from the tenant file when the form api fails', async () => {
+      http.post.mockReturnValue(throwError(new Error('form api down')))
+      tenantService.loadTenant.mockReturnValue(of({ accessibilityWidget: { showFloatingIcon: 'true' } }))
+
+      await service.init()
+
+      expect(iconShown()).toBe(true)
     })
   })
 })
