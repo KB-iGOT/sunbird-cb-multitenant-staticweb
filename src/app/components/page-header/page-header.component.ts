@@ -5,7 +5,7 @@ import { PageButton, PageHeader, PageLink } from '../../models/page-config.inter
 import { PageLinkDirective, isActive, nonEmpty } from '../shared/page-link.directive';
 
 /** Link types the header renders; the language pickers are not part of this header. */
-const HEADER_LINK_TYPES = ['scroll', 'navigate', 'newTab', 'link', 'copy'];
+const HEADER_LINK_TYPES = ['scroll', 'navigate', 'page', 'newTab', 'link', 'copy'];
 
 /** Page header: logo, navigation and the sign in button, from `header` of the page configuration. */
 @Component({

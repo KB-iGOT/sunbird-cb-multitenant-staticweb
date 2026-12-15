@@ -1,6 +1,8 @@
 import { Directive, HostBinding, HostListener, Input, OnChanges, OnDestroy } from '@angular/core';
+import { Router } from '@angular/router';
 import { InitService } from '../../services/init.service';
 import { PageLink } from '../../models/page-config.interface';
+import { getTenantIdFromPath } from '../../constant/app-pages';
 
 const DEFAULT_COPIED_LABEL = 'Copied!';
 /** How long the 'Copied!' label replaces the link label */
@@ -73,6 +75,25 @@ export function resolvePortalUrl(url: string, portalUrl: string): string {
 }
 
 /**
+ * Url of a page of this app under the current tenant id: 'partner-with-us' on '/iiidem'
+ * gives '/iiidem/partner-with-us'. Absolute urls are returned as is.
+ */
+export function resolveAppPageUrl(url: string, pathname: string): string {
+  if (!url || ABSOLUTE_URL.test(url)) {
+    return url;
+  }
+  const tenantId = getTenantIdFromPath(pathname);
+  const page = url.replace(/^\/+/, '');
+  return tenantId ? `/${tenantId}/${page}` : `/${page}`;
+}
+
+/** Ctrl/Cmd/Shift/Alt or a non-primary button: the browser opens the href itself (new tab, window...). */
+function opensElsewhere(event: Event): boolean {
+  const mouse = event as MouseEvent;
+  return !!(mouse.ctrlKey || mouse.metaKey || mouse.shiftKey || mouse.altKey) || (mouse.button ?? 0) !== 0;
+}
+
+/**
  * Makes an anchor behave as the configured link type:
  * `<a [appPageLink]="link" #pl="pageLink">{{ pl.copied ? link.copiedLabel : link.label }}</a>`
  */
@@ -93,7 +114,7 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
   copied = false;
   private copiedTimeout: any;
 
-  constructor(private readonly initService: InitService) {}
+  constructor(private readonly initService: InitService, private readonly router: Router) {}
 
   // empty strings from the config count as missing, hence nonEmpty() before `??` below
   get type(): string {
@@ -114,6 +135,9 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
     switch (this.type) {
       case 'scroll':
         this.href = `#${(nonEmpty(link.sectionId) ?? url).replace(/^#/, '')}`;
+        break;
+      case 'page':
+        this.href = resolveAppPageUrl(url, window.location.pathname) || null;
         break;
       case 'copy':
         this.href = '#';
@@ -142,6 +166,10 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
       event.preventDefault();
       // the first non-empty of copy text, label and url
       this.copy([link.copyText, link.label, link.url].find(Boolean) ?? '');
+    } else if (this.type === 'page' && this.href && !ABSOLUTE_URL.test(this.href) && !opensElsewhere(event)) {
+      // in-app page: route to it, keeping the loaded tenant configuration
+      event.preventDefault();
+      this.router.navigateByUrl(this.href);
     } else if (!this.href) {
       // an anchor without a url would reload the page
       event.preventDefault();

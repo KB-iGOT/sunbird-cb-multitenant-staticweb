@@ -290,6 +290,17 @@ export interface ResolvedJagoChatbot {
   apiUrl: string;
 }
 
+/** `partnerWithUs` block of the form configuration, rendered by the partner-with-us page. */
+export interface TenantPartnerWithUs {
+  /** Card heading. The form stores it as `tittle`; `title` is accepted too. */
+  tittle?: string;
+  title?: string;
+  /** Card text, one paragraph per entry. Empty entries are skipped. */
+  description?: string[];
+  /** Pattern image shown faded behind the page. Defaults to the bundled doodle pattern. */
+  backgroundImage?: string;
+}
+
 export interface TenantConfig {
   id: string;
   name: string;
@@ -305,4 +316,6 @@ export interface TenantConfig {
   footer?: TenantFooter;
   /** Jago chatbot settings. The chatbot is hidden when this is missing or not enabled. */
   jagochatbot?: TenantJagoChatbot;
+  /** Content of the partner-with-us page. */
+  partnerWithUs?: TenantPartnerWithUs;
 }
