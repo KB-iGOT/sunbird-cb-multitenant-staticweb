@@ -176,16 +176,16 @@ describe('InitService', () => {
       expect(await subTypeFor(pathname, 'acme.example.org')).toBe('acme')
     })
 
-    it('falls back to adikarmayogi on a sub-page of localhost', async () => {
-      expect(await subTypeFor('/helpcenter', 'localhost')).toBe('adikarmayogi')
+    it('falls back to experience on a sub-page of localhost', async () => {
+      expect(await subTypeFor('/helpcenter', 'localhost')).toBe('experience')
     })
 
     it.each([
       ['localhost', 'localhost'],
       ['www', 'www.example.org'],
       ['an empty host', ''],
-    ])('falls back to adikarmayogi on %s', async (_case, hostname) => {
-      expect(await subTypeFor('/', hostname)).toBe('adikarmayogi')
+    ])('falls back to experience on %s', async (_case, hostname) => {
+      expect(await subTypeFor('/', hostname)).toBe('experience')
     })
   })
 
