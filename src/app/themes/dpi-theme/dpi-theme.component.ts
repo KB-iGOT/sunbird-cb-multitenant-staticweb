@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, Optional } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { InitService } from '../../services/init.service';
 import { TenantService } from '../../services/tenant.service';
@@ -16,6 +17,9 @@ import { StepTimelineComponent } from '../../components/step-timeline/step-timel
 import { FeatureCardsComponent } from '../../components/feature-cards/feature-cards.component';
 import { TestimonialCarouselComponent } from '../../components/testimonial-carousel/testimonial-carousel.component';
 import { LogoStripComponent } from '../../components/logo-strip/logo-strip.component';
+import { HelpCenterModule } from '../../components/help-center/help-center.module';
+import { PartnerWithUsComponent } from '../../components/partner-with-us/partner-with-us.component';
+import { HelpCenterConfig, isPageRoute, PageRoute } from '../../models/help-center.interface';
 
 /** `sectionType` values this theme renders; a section of any other type is skipped. */
 export const DPI_SECTION_TYPES = [
@@ -46,6 +50,8 @@ const GENERIC_FONT_FAMILIES = ['serif', 'sans-serif', 'monospace', 'cursive', 'f
  * DPI theme: header, then every active entry of `sections` in order, then footer.
  * Each section is rendered by the component of its `sectionType` and wrapped in
  * an element whose id is its `sectionId`, so 'scroll' links can reach it.
+ * On a sub-page route (route data `page`) the sections are replaced by that
+ * page's component; header, footer and chatbot stay the same.
  */
 @Component({
   selector: 'app-dpi-theme',
@@ -62,6 +68,8 @@ const GENERIC_FONT_FAMILIES = ['serif', 'sans-serif', 'monospace', 'cursive', 'f
     FeatureCardsComponent,
     TestimonialCarouselComponent,
     LogoStripComponent,
+    HelpCenterModule,
+    PartnerWithUsComponent,
   ],
   templateUrl: './dpi-theme.component.html',
   styleUrls: ['./dpi-theme.component.scss'],
@@ -71,16 +79,29 @@ export class DpiThemeComponent implements OnInit {
   sections: PageSection[] = [];
   themeStyle: { [key: string]: string } = {};
   showChatbot = false;
+  /** Sub-page shown in place of the sections, or null on the landing page. */
+  page: PageRoute | null = null;
+  helpCenter: HelpCenterConfig | null = null;
+  /** True when the configuration has a `partnerWithUs` block. */
+  hasPartnerWithUs = false;
 
   constructor(
     private initService: InitService,
     private tenantService: TenantService,
     private telemetrySvc: AppTelemetryService,
+    @Optional() private route?: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
     this.config = this.initService.configDetails || null;
     const config = this.config || {};
+    const page = this.route?.snapshot?.data?.['page'];
+    this.page = isPageRoute(page) ? page : null;
+    this.helpCenter = isActive(config.helpCenter) ? config.helpCenter || null : null;
+    this.hasPartnerWithUs = !!this.initService.configDetails?.partnerWithUs;
+    if (this.page) {
+      window.scrollTo(0, 0);
+    }
     this.sections = (config.sections || []).filter(section => {
       if (!isActive(section)) {
         return false;

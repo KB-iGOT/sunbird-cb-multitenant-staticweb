@@ -1,9 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { AppModule, ENVIRONMENT, appInitializer } from './app.module';
-import { AppRoutingModule } from './app-routing.module';
+import { AppRoutingModule, routes } from './app-routing.module';
 import { ThemeHostComponent } from './theme-host/theme-host.component';
-import { PartnerWithUsComponent } from './components/partner-with-us/partner-with-us.component';
 
 describe('AppModule', () => {
   it('is defined with its environment token', () => {
@@ -45,14 +44,22 @@ describe('AppModule', () => {
 });
 
 describe('AppRoutingModule', () => {
-  it('renders the partner-with-us page on its own and under a tenant id, then the theme host for the root and a single tenant id segment', () => {
+  it('renders the theme host for the sub-pages, the root and a single tenant id segment', () => {
     TestBed.configureTestingModule({ imports: [AppRoutingModule] });
 
     expect(TestBed.inject(Router).config).toEqual([
-      { path: 'partner-with-us', component: PartnerWithUsComponent },
-      { path: ':id/partner-with-us', component: PartnerWithUsComponent },
+      { path: 'helpcenter', component: ThemeHostComponent, data: { page: 'helpcenter' } },
+      { path: ':id/helpcenter', component: ThemeHostComponent, data: { page: 'helpcenter' } },
+      { path: 'partner-with-us', component: ThemeHostComponent, data: { page: 'partner-with-us' } },
+      { path: ':id/partner-with-us', component: ThemeHostComponent, data: { page: 'partner-with-us' } },
       { path: ':id', component: ThemeHostComponent },
       { path: '', component: ThemeHostComponent },
     ]);
+  });
+
+  it('lists the sub-pages before the greedy :id route so they are not taken as tenant ids', () => {
+    const paths = routes.map(route => route.path);
+    expect(paths.indexOf('helpcenter')).toBeLessThan(paths.indexOf(':id'));
+    expect(paths.indexOf('partner-with-us')).toBeLessThan(paths.indexOf(':id'));
   });
 });

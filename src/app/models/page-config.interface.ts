@@ -6,18 +6,19 @@
  * Every block carries an `active` flag; a block is shown unless it is `false`.
  */
 import { TenantAppConfig } from './tenant.interface';
+import { HelpCenterConfig } from './help-center.interface';
 
 /**
  * What a link does when it is clicked:
  * - 'scroll'   smooth scrolls to the section whose `sectionId` matches
  * - 'navigate' opens `url` in the same tab; a relative url is resolved against the portal url
- * - 'page'     opens a page of this app (e.g. 'partner-with-us') in the same tab without reloading,
- *              under the current tenant id; an absolute url is opened as is
+ * - 'page'     opens a page of this app (e.g. 'helpcenter', 'partner-with-us') in the same tab without
+ *              reloading, under the current tenant id; an absolute url is opened as is
  * - 'newTab'   opens `url` in a new tab
  * - 'link'     same as 'newTab' (older configurations)
  * - 'copy'     copies `copyText` (or the label) to the clipboard
  */
-export type PageLinkType = 'scroll' | 'navigate' | 'page' | 'newTab' | 'link' | 'copy' | 'language' | 'adikarmayogiLanguage';
+export type PageLinkType = 'scroll' | 'navigate' | 'page' | 'home' | 'newTab' | 'link' | 'copy' | 'language' | 'adikarmayogiLanguage';
 
 export interface PageLink {
   label?: string;
@@ -335,4 +336,6 @@ export interface PageConfig {
   sections?: PageSection[];
   footer?: PageFooter;
   jagochatbot?: any;
+  /** Page opened at `/helpcenter`. */
+  helpCenter?: HelpCenterConfig;
 }

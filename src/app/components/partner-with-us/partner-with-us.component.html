@@ -1,14 +1,58 @@
 <section class="partner-with-us">
-  <div class="partner-with-us__background" [style.background-image]="backgroundImage || null" aria-hidden="true"></div>
+  <div class="partner-with-us__hero" *ngIf="title || lead">
+    <div class="partner-with-us__background" [style.background-image]="backgroundImage || null" aria-hidden="true"></div>
+    <div class="partner-with-us__container">
+      <h1 class="partner-with-us__title" *ngIf="title">{{ title }}</h1>
+      <p class="partner-with-us__lead partner-with-us__description" *ngIf="lead" [ngClass]="lead.class">{{ lead.text }}</p>
+    </div>
+    <div class="partner-with-us__wave" aria-hidden="true">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 224" fill="none" preserveAspectRatio="none">
+        <path fill-rule="evenodd" clip-rule="evenodd"
+          d="M0 85.0547C0 85.0547 228.2 199.895 384.1 190.602C540 181.309 633.391 143.004 804.696 162.156C976 181.309 1472.86 132.989 1612.8 0V223.758H0V85.0547Z"
+          fill="currentColor" />
+      </svg>
+    </div>
+  </div>
 
-  <h1 class="partner-with-us__title" *ngIf="title">{{ title }}</h1>
+  <div class="partner-with-us__content" *ngIf="paragraphs.length || hasContactCard">
+    <div class="partner-with-us__container">
+      <article class="partner-with-us__card">
+        <div class="partner-with-us__intro" *ngIf="paragraphs.length">
+          <p class="partner-with-us__paragraph partner-with-us__description" *ngFor="let line of paragraphs" [ngClass]="line.class">{{ line.text }}</p>
+        </div>
 
-  <div class="partner-with-us__cards" *ngIf="descriptions.length">
-    <div class="partner-with-us__card">
-      <div class="partner-with-us__icon" *ngIf="emailIcon">
-        <img [src]="emailIcon" alt="" />
-      </div>
-      <span class="partner-with-us__description" *ngFor="let line of descriptions" [ngClass]="line.class">{{ line.text }}</span>
+        <div class="partner-with-us__contact-section" *ngIf="hasContactCard">
+          <div class="partner-with-us__card-header">
+            <div class="partner-with-us__icon">
+              <img *ngIf="emailIcon; else defaultIcon" [src]="emailIcon" alt="" />
+              <ng-template #defaultIcon>
+                <svg class="partner-with-us__icon-default" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="currentColor" fill-rule="evenodd"
+                    d="M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" />
+                </svg>
+              </ng-template>
+            </div>
+            <h2 class="partner-with-us__card-heading partner-with-us__description" *ngIf="contactHeading" [ngClass]="contactHeading.class">{{ contactHeading.text }}</h2>
+          </div>
+          <address class="partner-with-us__contacts" *ngIf="contacts.length">
+            <ng-container *ngFor="let line of contacts; let first = first">
+              <span *ngIf="line.email; else plainLine" class="partner-with-us__contact partner-with-us__contact--email partner-with-us__description"
+                [ngClass]="line.class">{{ line.before }}<button type="button" class="partner-with-us__email"
+                  [title]="copyEmailLabel" [attr.aria-label]="copyEmailLabel + ': ' + line.email"
+                  (click)="copyEmail(line.email)"><span class="partner-with-us__email-text">{{ line.email }}</span><svg
+                    class="partner-with-us__copy-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="11" height="11" rx="2" />
+                    <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                  </svg></button>{{ line.after }}</span>
+              <ng-template #plainLine>
+                <span class="partner-with-us__contact partner-with-us__description" [class.partner-with-us__contact--name]="first"
+                  [ngClass]="line.class">{{ line.text }}</span>
+              </ng-template>
+            </ng-container>
+          </address>
+        </div>
+      </article>
     </div>
   </div>
 </section>
