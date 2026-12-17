@@ -22,10 +22,11 @@ describe('PageHeaderComponent', () => {
         { label: 'Help', type: 'newTab', url: 'https://help.org' },
         { label: 'Phone', type: 'copy', copyText: '123' },
         { label: 'Docs', type: 'link', url: '/docs' },
+        { label: 'Partner', type: 'page', url: 'partner-with-us' },
       ],
     });
 
-    expect(component.navItems.map(item => item.label)).toEqual(['Home', 'About', 'Help', 'Phone', 'Docs']);
+    expect(component.navItems.map(item => item.label)).toEqual(['Home', 'About', 'Help', 'Phone', 'Docs', 'Partner']);
   });
 
   it('treats an empty navigation type as navigate', () => {
