@@ -290,7 +290,6 @@ export interface ResolvedJagoChatbot {
   apiUrl: string;
 }
 
-/** `partnerWithUs` block of the form configuration, rendered by the partner-with-us page. */
 /** One line of the partner-with-us card. */
 export interface TenantPartnerWithUsLine {
   text: string;
@@ -298,6 +297,7 @@ export interface TenantPartnerWithUsLine {
   class?: string;
 }
 
+/** `partnerWithUs` block of the form configuration, rendered by the partner-with-us page. */
 export interface TenantPartnerWithUs {
   /** Card heading. The form stores it as `tittle`; `title` is accepted too. */
   tittle?: string;
@@ -309,8 +309,15 @@ export interface TenantPartnerWithUs {
   description?: (TenantPartnerWithUsLine | string)[];
   /** Url of the pattern image shown faded behind the page. No pattern when missing. */
   backgroundClip?: string;
-  /** Url of the icon at the top of the card. No icon when missing. */
+  /**
+   * Url of the icon at the top of the card, shown white on the round badge.
+   * A built-in envelope when missing.
+   */
   emailIcon?: string;
+  /** Snackbar message shown when the email of the card is copied. Default 'Email ID copied'. */
+  emailCopiedMessage?: string;
+  /** Tooltip and screen-reader label of the email copy button. Default 'Copy email ID'. */
+  copyEmailLabel?: string;
 }
 
 export interface TenantConfig {

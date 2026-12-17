@@ -1,4 +1,4 @@
-import { Component, Input, OnChanges } from '@angular/core';
+import { Component, HostBinding, Input, OnChanges } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { MatIconModule } from '@angular/material/icon';
 import { PageButton, PageHeader, PageLink } from '../../models/page-config.interface';
@@ -28,6 +28,12 @@ export class PageHeaderComponent implements OnChanges {
   logoLink: PageLink | null = null;
   menuOpen = false;
 
+  /** `header.sticky`: the host is what sticks, since the inner <header> has no room to move inside it. */
+  @HostBinding('class.is-sticky')
+  get sticky(): boolean {
+    return !!this.header?.sticky;
+  }
+
   ngOnChanges(): void {
     const header = this.header ?? {};
     // empty strings from the config count as missing, hence nonEmpty() before `??` below
@@ -37,7 +43,8 @@ export class PageHeaderComponent implements OnChanges {
     const logo = header.logo;
     const logoImage = nonEmpty(logo?.image) ?? this.fallbackLogo;
     this.logoImage = isActive(logo) ? logoImage : '';
-    this.logoLink = logo?.link ? { url: logo.link, type: 'navigate' } : null;
+    // no `logo.link`: the logo takes the user to the tenant's landing page
+    this.logoLink = nonEmpty(logo?.link) ? { url: logo?.link, type: 'navigate' } : { type: 'home' };
 
     const button = header.loginButton;
     this.loginButton = isActive(button) && button?.text

@@ -40,9 +40,16 @@ describe('PageHeaderComponent', () => {
 
     expect(component.navItems).toEqual([]);
     expect(component.logoImage).toBe('');
-    expect(component.logoLink).toBeNull();
+    expect(component.logoLink).toEqual({ type: 'home' });
     expect(component.loginButton).toBeNull();
     expect(component.loginButtonStyle).toEqual({});
+  });
+
+  it('is sticky only when header.sticky is true', () => {
+    expect(create({ sticky: true }).sticky).toBe(true);
+    expect(create({ sticky: false }).sticky).toBe(false);
+    expect(create({}).sticky).toBe(false);
+    expect(create(null).sticky).toBe(false);
   });
 
   describe('logo', () => {
@@ -53,16 +60,16 @@ describe('PageHeaderComponent', () => {
       expect(component.logoLink).toEqual({ url: '/home', type: 'navigate' });
     });
 
-    it('falls back to the fallback logo without a link', () => {
+    it('falls back to the fallback logo, linked to the landing page, without a link', () => {
       create({ logo: {} });
 
       expect(component.logoImage).toBe('fallback.svg');
-      expect(component.logoLink).toBeNull();
+      expect(component.logoLink).toEqual({ type: 'home' });
     });
 
     it('falls back to the fallback logo when the image is empty', () => {
       expect(create({ logo: { image: '', link: '' } }).logoImage).toBe('fallback.svg');
-      expect(component.logoLink).toBeNull();
+      expect(component.logoLink).toEqual({ type: 'home' });
     });
 
     it('is hidden when inactive', () => {

@@ -467,3 +467,175 @@ describe('PageLinkDirective', () => {
     clearTimeoutSpy.mockRestore();
   });
 });
+
+describe('PageLinkDirective page links and sub-pages', () => {
+  let directive: PageLinkDirective;
+  let router: any;
+
+  const routeFor = (id: string | null, page?: string): any => ({
+    snapshot: { data: page ? { page } : {}, paramMap: { get: () => id } },
+  });
+
+  const create = (link: any, route: any = routeFor(null), withRouter = true): PageLinkDirective => {
+    // the browser url matches the route: /:id, or / for the default tenant
+    const id = route?.snapshot?.paramMap?.get('id');
+    jest.spyOn(window, 'location', 'get').mockReturnValue({ pathname: id ? `/${id}` : '/' } as Location);
+    directive = new PageLinkDirective(
+      { appConfig: { portalURL: 'https://portal.example.org/' } } as any,
+      withRouter ? router : undefined,
+      route,
+    );
+    directive.link = link;
+    directive.ngOnChanges();
+    return directive;
+  };
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
+  });
+
+  afterEach(() => {
+    directive.ngOnDestroy();
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  it('points a page link at the page of the default tenant', () => {
+    expect(create({ type: 'page', url: 'helpcenter' }).href).toBe('/helpcenter');
+    expect(create({ type: 'page', url: '/partner-with-us' }).href).toBe('/partner-with-us');
+    expect(directive.target).toBeNull();
+  });
+
+  describe('home links', () => {
+    it('points at the landing page of the tenant', () => {
+      expect(create({ type: 'home' }).href).toBe('/');
+      expect(create({ type: 'home' }, routeFor('igot-global', 'helpcenter')).href).toBe('/igot-global');
+      expect(directive.target).toBeNull();
+    });
+
+    it('navigates to the landing page from a sub-page', () => {
+      const event = clickEvent();
+
+      create({ type: 'home' }, routeFor('igot-global', 'partner-with-us')).onClick(event);
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/igot-global');
+    });
+
+    it('scrolls to the top on the landing page', () => {
+      const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+      const event = clickEvent();
+
+      create({ type: 'home' }, routeFor('igot-global')).onClick(event);
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+      expect(scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+    });
+
+    it('lets the browser open the landing page on a ctrl click', () => {
+      const event = { ...clickEvent(), ctrlKey: true };
+
+      create({ type: 'home' }, routeFor(null, 'helpcenter')).onClick(event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+  });
+
+  it('keeps the tenant id of the url in a page link', () => {
+    expect(create({ type: 'page', url: 'helpcenter' }, routeFor('igot-global')).href).toBe('/igot-global/helpcenter');
+  });
+
+  it('keeps an absolute page url and has no href without a url', () => {
+    expect(create({ type: 'page', url: 'https://example.org/help' }).href).toBe('https://example.org/help');
+    expect(create({ type: 'page', url: '' }).href).toBeNull();
+    expect(create({ type: 'page' }).href).toBeNull();
+  });
+
+  it('navigates in the app on click of a page link', () => {
+    const event = clickEvent();
+
+    create({ type: 'page', url: 'helpcenter' }, routeFor('igot-global')).onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/igot-global/helpcenter');
+  });
+
+  it.each([
+    ['ctrl', { ctrlKey: true }],
+    ['meta', { metaKey: true }],
+    ['shift', { shiftKey: true }],
+    ['alt', { altKey: true }],
+    ['middle button', { button: 1 }],
+  ])('lets the browser open a page link on a %s click', (_case, modifiers) => {
+    const event = { ...clickEvent(), ...modifiers };
+
+    create({ type: 'page', url: 'helpcenter' }).onClick(event);
+
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('lets the browser follow an absolute page url, or a page link without a router', () => {
+    const absolute = clickEvent();
+    create({ type: 'page', url: 'https://example.org/help' }).onClick(absolute);
+    const noRouter = clickEvent();
+    create({ type: 'page', url: 'helpcenter' }, routeFor(null), false).onClick(noRouter);
+
+    expect(absolute.preventDefault).not.toHaveBeenCalled();
+    expect(noRouter.preventDefault).not.toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page link without a url from reloading the page', () => {
+    const event = clickEvent();
+
+    create({ type: 'page', url: '' }).onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
+  it('points a scroll link on a sub-page at the section on the home page', () => {
+    expect(create({ type: 'scroll', sectionId: 'about' }, routeFor(null, 'helpcenter')).href).toBe('/#about');
+    expect(create({ type: 'scroll', sectionId: 'about' }, routeFor('igot-global', 'helpcenter')).href)
+      .toBe('/igot-global#about');
+  });
+
+  it('goes home and then scrolls on click of a scroll link on a sub-page', async () => {
+    const section = addSection('benefits');
+    const event = clickEvent();
+
+    create({ type: 'scroll', sectionId: 'benefits' }, routeFor('igot-global', 'partner-with-us')).onClick(event);
+
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/igot-global');
+    expect(section.scrollIntoView).not.toHaveBeenCalled();
+    await flushPromises();
+    jest.runAllTimers();
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+
+  it('scrolls in place on a sub-page without a router', () => {
+    const section = addSection('about');
+
+    create({ type: 'scroll', sectionId: 'about' }, routeFor(null, 'helpcenter'), false).onClick(clickEvent());
+
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+
+  it('keeps scroll links on the home page in place', () => {
+    const section = addSection('about');
+
+    create({ type: 'scroll', sectionId: 'about' }, routeFor('igot-global')).onClick(clickEvent());
+
+    expect(directive.href).toBe('#about');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(section.scrollIntoView).toHaveBeenCalled();
+    section.remove();
+  });
+});

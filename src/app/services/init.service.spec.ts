@@ -168,16 +168,24 @@ describe('InitService', () => {
       expect(await subTypeFor('/iiidem/partner-with-us', 'acme.example.org')).toBe('iiidem')
     })
 
-    it('is the subdomain when the path is a page, not a tenant id', async () => {
-      expect(await subTypeFor('/partner-with-us', 'acme.example.org')).toBe('acme')
+    it('is the tenant id in front of a sub-page', async () => {
+      expect(await subTypeFor('/igot-global/helpcenter', 'acme.example.org')).toBe('igot-global')
+    })
+
+    it.each(['/helpcenter', '/partner-with-us'])('is the subdomain when the path %s is a page, not a tenant id', async pathname => {
+      expect(await subTypeFor(pathname, 'acme.example.org')).toBe('acme')
+    })
+
+    it('falls back to experience on a sub-page of localhost', async () => {
+      expect(await subTypeFor('/helpcenter', 'localhost')).toBe('experience')
     })
 
     it.each([
       ['localhost', 'localhost'],
       ['www', 'www.example.org'],
       ['an empty host', ''],
-    ])('falls back to adikarmayogi on %s', async (_case, hostname) => {
-      expect(await subTypeFor('/', hostname)).toBe('adikarmayogi')
+    ])('falls back to experience on %s', async (_case, hostname) => {
+      expect(await subTypeFor('/', hostname)).toBe('experience')
     })
   })
 

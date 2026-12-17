@@ -6,7 +6,10 @@
 
 <!-- One template per theme; add a case above when a new theme is added. -->
 <ng-template #defaultTheme>
-  <app-default-theme></app-default-theme>
+  <app-partner-with-us *ngIf="page === 'partner-with-us'; else defaultLanding"></app-partner-with-us>
+  <ng-template #defaultLanding>
+    <app-default-theme></app-default-theme>
+  </ng-template>
 </ng-template>
 
 <ng-template #dpiTheme>

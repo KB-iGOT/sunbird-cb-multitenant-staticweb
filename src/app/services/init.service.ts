@@ -98,7 +98,7 @@ export class InitService {
   }
 
   private getSubTypeFromUrl(): string {
-    // a page path such as '/partner-with-us' is not a tenant id
+    // a page path such as '/partner-with-us' or '/helpcenter' is not a tenant id
     const id = getTenantIdFromPath(window.location.pathname)
     if (id) {
       return id
@@ -111,7 +111,7 @@ export class InitService {
     }
 
     // Fallback when there is neither a tenant id path segment nor a subdomain
-    return 'adikarmayogi'
+    return 'experience'
   }
 
   private async setConfiDetails(configDetails: any = null): Promise<any> {

@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { ThemeHostComponent } from './theme-host/theme-host.component';
+import { PartnerWithUsComponent } from './components/partner-with-us/partner-with-us.component';
 import { DefaultThemeComponent } from './themes/default-theme/default-theme.component';
 import { DpiThemeComponent } from './themes/dpi-theme/dpi-theme.component';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
@@ -62,6 +63,7 @@ export const appInitializer = (initSvc: InitService, telemetrySvc: AppTelemetryS
     PipePublicURL,
     ChatbotComponent,
     DpiThemeComponent,
+    PartnerWithUsComponent,
     SbUiResolverModule.forRoot([...WIDGET_REGISTRATION_LIB_CONFIG]),
     TranslateModule.forRoot({
       loader: {

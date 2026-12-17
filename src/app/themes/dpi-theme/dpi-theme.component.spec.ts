@@ -212,4 +212,75 @@ describe('DpiThemeComponent', () => {
       expect(fontLinks()).toEqual([]);
     });
   });
+  describe('sub-pages', () => {
+    let scrollTo: jest.SpyInstance;
+
+    const createOnPage = (config: any, page: unknown): DpiThemeComponent => {
+      initService = { configDetails: config };
+      const route: any = { snapshot: { data: { page } } };
+      component = new DpiThemeComponent(initService, tenantService, telemetry, route);
+      component.ngOnInit();
+      return component;
+    };
+
+    const withPages = (): any => ({
+      ...buildConfig(),
+      helpCenter: { active: true, hero: { title: 'Help' } },
+    });
+
+    beforeEach(() => {
+      scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    });
+
+    afterEach(() => scrollTo.mockRestore());
+
+    it.each(['helpcenter'])('opens %s at the top, with the same header and footer', page => {
+      createOnPage(withPages(), page);
+
+      expect(component.page).toBe(page);
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+      expect(component.headerActive).toBe(true);
+      expect(component.helpCenter).toEqual({ active: true, hero: { title: 'Help' } });
+      expect(telemetry.raiseImpression).toHaveBeenCalled();
+    });
+
+    it('opens partner-with-us at the top when the tenant configures it', () => {
+      createOnPage({ ...withPages(), partnerWithUs: { tittle: 'Partner with us' } }, 'partner-with-us');
+
+      expect(component.page).toBe('partner-with-us');
+      expect(scrollTo).toHaveBeenCalledWith(0, 0);
+      expect(component.headerActive).toBe(true);
+      expect(component.hasPartnerWithUs).toBe(true);
+    });
+
+    it('marks partner-with-us unavailable without its config', () => {
+      createOnPage(withPages(), 'partner-with-us');
+
+      expect(component.page).toBe('partner-with-us');
+      expect(component.hasPartnerWithUs).toBe(false);
+    });
+
+    it('leaves out page configs that are switched off or missing', () => {
+      const config = withPages();
+      config.helpCenter.active = false;
+      createOnPage(config, 'helpcenter');
+
+      expect(component.page).toBe('helpcenter');
+      expect(component.helpCenter).toBeNull();
+    });
+
+    it.each([['unknown'], [undefined]])('shows the landing page for route page %p', page => {
+      createOnPage(withPages(), page);
+
+      expect(component.page).toBeNull();
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('shows the landing page without a route', () => {
+      create(withPages());
+
+      expect(component.page).toBeNull();
+      expect(component.sections.length).toBeGreaterThan(0);
+    });
+  });
 });

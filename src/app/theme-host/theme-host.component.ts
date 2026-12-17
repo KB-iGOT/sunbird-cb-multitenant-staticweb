@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core'
+import { Component, OnInit, Optional } from '@angular/core'
+import { ActivatedRoute } from '@angular/router'
 import { InitService } from '../services/init.service'
 import { TenantConfig } from '../models/tenant.interface'
 
@@ -18,10 +19,20 @@ export class ThemeHostComponent implements OnInit {
   /** Theme name as received from the api. */
   themeName = ''
 
-  constructor(private readonly initService: InitService) {}
+  /**
+   * Route data `page` (e.g. 'partner-with-us'). The dpi theme renders it between its
+   * header and footer; the default theme has no sub-pages, so it shows the page alone.
+   */
+  page = ''
+
+  constructor(
+    private readonly initService: InitService,
+    @Optional() private readonly route?: ActivatedRoute,
+  ) {}
 
   ngOnInit(): void {
     this.themeConfig = this.initService.configDetails ?? null
     this.themeName = this.themeConfig?.themeName ?? ''
+    this.page = this.route?.snapshot?.data?.['page'] ?? ''
   }
 }

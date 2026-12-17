@@ -1,0 +1,12 @@
+<a class="close_btn flex flex-end" (click)="dialogClose()" [ngClass]="{'zoho-close-btn': data.view === 'zohoform'}">
+    <mat-icon>close</mat-icon>
+</a>
+
+<ng-container  [ngTemplateOutlet]="zohoform" *ngIf="data.view === 'zohoform'">
+
+</ng-container>
+
+<ng-template #zohoform>
+   
+    <div [innerHtml]="data?.value"></div>
+</ng-template>

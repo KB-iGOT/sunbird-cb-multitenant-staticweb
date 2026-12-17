@@ -1,5 +1,5 @@
-import { Directive, HostBinding, HostListener, Input, OnChanges, OnDestroy } from '@angular/core';
-import { Router } from '@angular/router';
+import { Directive, HostBinding, HostListener, Input, OnChanges, OnDestroy, Optional } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { InitService } from '../../services/init.service';
 import { PageLink } from '../../models/page-config.interface';
 import { getTenantIdFromPath } from '../../constant/app-pages';
@@ -114,7 +114,11 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
   copied = false;
   private copiedTimeout: any;
 
-  constructor(private readonly initService: InitService, private readonly router: Router) {}
+  constructor(
+    private readonly initService: InitService,
+    @Optional() private readonly router?: Router,
+    @Optional() private readonly route?: ActivatedRoute,
+  ) {}
 
   // empty strings from the config count as missing, hence nonEmpty() before `??` below
   get type(): string {
@@ -134,10 +138,15 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
 
     switch (this.type) {
       case 'scroll':
-        this.href = `#${(nonEmpty(link.sectionId) ?? url).replace(/^#/, '')}`;
+        // on a sub-page such as /helpcenter the section lives on the home page
+        this.href = `${this.onSubPage ? this.homePath : ''}#${this.sectionId}`;
         break;
       case 'page':
         this.href = resolveAppPageUrl(url, window.location.pathname) || null;
+        break;
+      case 'home':
+        // the tenant's landing page, e.g. the header logo
+        this.href = this.homePath;
         break;
       case 'copy':
         this.href = '#';
@@ -161,12 +170,28 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
     const link = this.link ?? {};
     if (this.type === 'scroll') {
       event.preventDefault();
-      scrollToSection(nonEmpty(link.sectionId) ?? link.url);
+      if (this.onSubPage && this.router) {
+        const sectionId = this.sectionId;
+        // the home page renders its sections after the navigation, so scroll once it has
+        this.router.navigateByUrl(this.homePath).then(() => setTimeout(() => scrollToSection(sectionId)));
+      } else {
+        scrollToSection(this.sectionId);
+      }
+    } else if (this.type === 'home') {
+      if (opensElsewhere(event)) {
+        return;
+      }
+      event.preventDefault();
+      if (this.onSubPage && this.router) {
+        this.router.navigateByUrl(this.homePath);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } else if (this.type === 'copy') {
       event.preventDefault();
       // the first non-empty of copy text, label and url
       this.copy([link.copyText, link.label, link.url].find(Boolean) ?? '');
-    } else if (this.type === 'page' && this.href && !ABSOLUTE_URL.test(this.href) && !opensElsewhere(event)) {
+    } else if (this.type === 'page' && this.href && this.router && !ABSOLUTE_URL.test(this.href) && !opensElsewhere(event)) {
       // in-app page: route to it, keeping the loaded tenant configuration
       event.preventDefault();
       this.router.navigateByUrl(this.href);
@@ -178,6 +203,22 @@ export class PageLinkDirective implements OnChanges, OnDestroy {
 
   ngOnDestroy(): void {
     clearTimeout(this.copiedTimeout);
+  }
+
+  private get sectionId(): string {
+    const link = this.link ?? {};
+    return (nonEmpty(link.sectionId) ?? link.url ?? '').replace(/^#/, '');
+  }
+
+  /** True on a page route such as /helpcenter or /:id/helpcenter. */
+  private get onSubPage(): boolean {
+    return !!this.route?.snapshot?.data?.['page'];
+  }
+
+  /** The tenant's home: /:id when the url names the tenant, else /. */
+  private get homePath(): string {
+    const id = this.route?.snapshot?.paramMap?.get('id');
+    return id ? `/${encodeURIComponent(id)}` : '/';
   }
 
   private resolveUrl(url: string): string | null {

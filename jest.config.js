@@ -2,6 +2,8 @@ module.exports = {
   preset: 'jest-preset-angular',
   testEnvironment: 'jsdom',
   setupFilesAfterEnv: ['<rootDir>/src/setup-jest.ts'],
+  // src/test.ts is the Karma bootstrap, not a test: Jest's default pattern matches its name
+  testPathIgnorePatterns: ['/node_modules/', '<rootDir>/src/test.ts'],
   transformIgnorePatterns: [
     'node_modules/(?!.*\\.mjs$)',
   ],
