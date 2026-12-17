@@ -21,21 +21,57 @@ describe('PartnerWithUsComponent', () => {
   const query = (selector: string): HTMLElement | null => fixture.nativeElement.querySelector(selector);
   const queryAll = (selector: string): HTMLElement[] => Array.from(fixture.nativeElement.querySelectorAll(selector));
 
-  it('renders the title as the page heading and one paragraph per description entry in the card', () => {
+  it('renders the title as the page heading and one span per description entry in the card', () => {
     const component = create({
-      partnerWithUs: { tittle: 'Partner With US', description: ['First line', 'Second line'] },
+      partnerWithUs: {
+        tittle: 'Partner With US',
+        description: [{ text: 'First line', class: '' }, { text: 'Second line', class: '' }],
+      },
     });
 
     expect(component.title).toBe('Partner With US');
-    expect(component.descriptions).toEqual(['First line', 'Second line']);
+    expect(component.descriptions).toEqual([{ text: 'First line', class: '' }, { text: 'Second line', class: '' }]);
     expect(query('h1.partner-with-us__title')?.textContent?.trim()).toBe('Partner With US');
     expect(query('.partner-with-us__card .partner-with-us__title')).toBeNull();
-    expect(queryAll('.partner-with-us__card .partner-with-us__description').map(p => p.textContent?.trim()))
-      .toEqual(['First line', 'Second line']);
+    const lines = queryAll('.partner-with-us__card .partner-with-us__description');
+    expect(lines.map(line => line.tagName)).toEqual(['SPAN', 'SPAN']);
+    expect(lines.map(line => line.textContent?.trim())).toEqual(['First line', 'Second line']);
+  });
+
+  it('adds the configured class to its line, next to the base class', () => {
+    const component = create({
+      partnerWithUs: {
+        description: [{ text: 'Rakesh Verma', class: 'font-bold mt-4' }, { text: 'Karmayogi Bharat', class: '' }],
+      },
+    });
+
+    expect(component.descriptions[0].class).toBe('font-bold mt-4');
+    const [named, plain] = queryAll('.partner-with-us__description');
+    expect(Array.from(named.classList)).toEqual(['partner-with-us__description', 'font-bold', 'mt-4']);
+    expect(Array.from(plain.classList)).toEqual(['partner-with-us__description']);
+  });
+
+  it.each([
+    ['missing', { text: 'Line' }],
+    ['not a string', { text: 'Line', class: 7 }],
+    ['blank', { text: 'Line', class: '   ' }],
+  ])('adds no extra class when the class is %s', (_case, entry) => {
+    const component = create({ partnerWithUs: { description: [entry] } });
+
+    expect(component.descriptions).toEqual([{ text: 'Line', class: '' }]);
+    expect(Array.from(query('.partner-with-us__description')!.classList)).toEqual(['partner-with-us__description']);
+  });
+
+  it('still accepts plain string entries', () => {
+    const component = create({ partnerWithUs: { description: ['Plain line', { text: 'Object line', class: 'x' }] } });
+
+    expect(component.descriptions).toEqual([{ text: 'Plain line', class: '' }, { text: 'Object line', class: 'x' }]);
+    expect(queryAll('.partner-with-us__description').map(line => line.textContent?.trim()))
+      .toEqual(['Plain line', 'Object line']);
   });
 
   it('shows the configured email icon in the card', () => {
-    const component = create({ partnerWithUs: { tittle: 'Partner', description: ['Text'], emailIcon: EMAIL_ICON } });
+    const component = create({ partnerWithUs: { tittle: 'Partner', description: [{ text: 'Text', class: '' }], emailIcon: EMAIL_ICON } });
 
     expect(component.emailIcon).toBe(EMAIL_ICON);
     expect(query('.partner-with-us__card .partner-with-us__icon img')?.getAttribute('src')).toBe(EMAIL_ICON);
@@ -45,7 +81,7 @@ describe('PartnerWithUsComponent', () => {
     ['missing', {}],
     ['empty', { emailIcon: '' }],
   ])('shows no icon when the email icon is %s', (_case, icon) => {
-    const component = create({ partnerWithUs: { tittle: 'Partner', description: ['Text'], ...icon } });
+    const component = create({ partnerWithUs: { tittle: 'Partner', description: [{ text: 'Text', class: '' }], ...icon } });
 
     expect(component.emailIcon).toBe('');
     expect(query('.partner-with-us__icon')).toBeNull();
@@ -67,12 +103,19 @@ describe('PartnerWithUsComponent', () => {
     expect(create({ partnerWithUs: { tittle: 'Configured', title: 'Other' } }).title).toBe('Configured');
   });
 
-  it('skips empty, blank and non-string description entries', () => {
+  it('skips entries without text', () => {
     const component = create({
-      partnerWithUs: { tittle: 'Partner', description: ['', '  ', null, 42, 'Kept'] },
+      partnerWithUs: {
+        tittle: 'Partner',
+        description: [
+          '', '  ', null, 42,
+          {}, { class: 'x' }, { text: '' }, { text: '  ', class: 'x' }, { text: 5 },
+          { text: 'Kept', class: '' },
+        ],
+      },
     });
 
-    expect(component.descriptions).toEqual(['Kept']);
+    expect(component.descriptions).toEqual([{ text: 'Kept', class: '' }]);
     expect(queryAll('.partner-with-us__description')).toHaveLength(1);
   });
 
@@ -81,14 +124,14 @@ describe('PartnerWithUsComponent', () => {
   });
 
   it('renders the card without a title when only descriptions are configured', () => {
-    create({ partnerWithUs: { description: ['Only text'] } });
+    create({ partnerWithUs: { description: [{ text: 'Only text', class: '' }] } });
 
     expect(query('.partner-with-us__card')).not.toBeNull();
     expect(query('.partner-with-us__title')).toBeNull();
   });
 
   it('hides the title and the card when the block has no content', () => {
-    create({ partnerWithUs: { tittle: '', description: ['', ''] } });
+    create({ partnerWithUs: { tittle: '', description: [{ text: '', class: '' }, { text: '', class: '' }] } });
 
     expect(query('.partner-with-us__title')).toBeNull();
     expect(query('.partner-with-us__card')).toBeNull();

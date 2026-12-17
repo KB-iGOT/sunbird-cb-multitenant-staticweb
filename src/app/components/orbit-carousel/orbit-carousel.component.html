@@ -18,7 +18,8 @@
         <button *ngFor="let item of items; let i = index" type="button" class="orbit-item"
           [class.active]="i === activeIndex" [style.left.%]="item.left" [style.top.%]="item.top"
           (click)="select(i)" [attr.aria-pressed]="i === activeIndex" [attr.aria-label]="item.label || item.title">
-          <span class="orbit-icon"><img *ngIf="item.icon" [src]="item.icon" alt="" /></span>
+          <span class="orbit-icon"><span *ngIf="item.iconMask" class="orbit-icon-image" aria-hidden="true"
+              [style.--orbit-icon-url]="item.iconMask"></span></span>
           <span class="orbit-label">{{ item.label || item.title }}</span>
         </button>
       </div>

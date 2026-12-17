@@ -8,7 +8,7 @@
       <div class="partner-with-us__icon" *ngIf="emailIcon">
         <img [src]="emailIcon" alt="" />
       </div>
-      <p class="partner-with-us__description" *ngFor="let line of descriptions">{{ line }}</p>
+      <span class="partner-with-us__description" *ngFor="let line of descriptions" [ngClass]="line.class">{{ line.text }}</span>
     </div>
   </div>
 </section>

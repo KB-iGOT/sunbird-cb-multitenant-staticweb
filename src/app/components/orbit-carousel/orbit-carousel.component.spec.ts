@@ -44,6 +44,15 @@ describe('OrbitCarouselComponent', () => {
     expect(component.activeItem!.title).toBe('Item 1');
   });
 
+  it('builds a CSS mask url for items with an icon', () => {
+    create({
+      data: { items: [{ title: 'With icon', icon: 'assets/a "b".svg' }, { title: 'No icon' }] },
+    });
+
+    expect(component.items[0].iconMask).toBe('url("assets/a \\"b\\".svg")');
+    expect(component.items[1].iconMask).toBeNull();
+  });
+
   it('renders nothing without a section', () => {
     create(null);
 

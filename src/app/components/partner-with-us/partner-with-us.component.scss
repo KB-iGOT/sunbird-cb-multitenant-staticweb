@@ -52,7 +52,8 @@
 
 .partner-with-us__card {
   box-sizing: border-box;
-  width: 320px;
+  width: fit-content;
+  max-width: 80%;
   max-width: 100%;
   padding: 30px;
   background: #ffffff;
@@ -78,15 +79,18 @@
 }
 
 .partner-with-us__description {
-  margin: 0px;
+  display: block;
   color: #444444;
   font-size: 14px;
   line-height: 1.5;
-  text-align: center;
 
   &:last-child {
     margin-bottom: 0;
   }
+}
+
+.partner-with-us-margin0 {
+  margin: 0 !important;
 }
 
 @media (max-width: 599px) {

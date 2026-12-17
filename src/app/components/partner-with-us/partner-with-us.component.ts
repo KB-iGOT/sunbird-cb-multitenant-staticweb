@@ -1,12 +1,12 @@
 import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { InitService } from '../../services/init.service';
-import { TenantPartnerWithUs } from '../../models/tenant.interface';
+import { TenantPartnerWithUs, TenantPartnerWithUsLine } from '../../models/tenant.interface';
 
 /**
  * Partner-with-us page, laid out like the contact-us page: the `partnerWithUs`
  * title as the page heading, then a white card with an email icon and one
- * paragraph per description entry, on a tinted background. The pattern
+ * line (a span with the entry's `class`) per description entry, on a tinted background. The pattern
  * (`backgroundClip`) and the icon (`emailIcon`) are urls from the configuration,
  * each left out when it is not configured.
  * Reads the configuration loaded by InitService (APP_INITIALIZER).
@@ -20,7 +20,7 @@ import { TenantPartnerWithUs } from '../../models/tenant.interface';
 })
 export class PartnerWithUsComponent implements OnInit {
   title = '';
-  descriptions: string[] = [];
+  descriptions: Required<TenantPartnerWithUsLine>[] = [];
   backgroundImage = '';
   emailIcon = '';
 
@@ -32,9 +32,24 @@ export class PartnerWithUsComponent implements OnInit {
 
     this.title = config.tittle || config.title || '';
     this.descriptions = Array.isArray(config.description)
-      ? config.description.filter(line => typeof line === 'string' && line.trim() !== '')
+      ? config.description.map(toLine).filter((line): line is Required<TenantPartnerWithUsLine> => line !== null)
       : [];
     this.backgroundImage = config.backgroundClip ? `url("${config.backgroundClip}")` : '';
     this.emailIcon = config.emailIcon || '';
   }
+}
+
+/** Turns a description entry (`{ text, class }` or a plain string) into a line; null when it has no text. */
+function toLine(entry: unknown): Required<TenantPartnerWithUsLine> | null {
+  if (typeof entry === 'string') {
+    return entry.trim() === '' ? null : { text: entry, class: '' };
+  }
+  if (!entry || typeof entry !== 'object') {
+    return null;
+  }
+  const { text, class: cssClass } = entry as Partial<TenantPartnerWithUsLine>;
+  if (typeof text !== 'string' || text.trim() === '') {
+    return null;
+  }
+  return { text, class: typeof cssClass === 'string' ? cssClass.trim() : '' };
 }
