@@ -290,6 +290,29 @@ export interface ResolvedJagoChatbot {
   apiUrl: string;
 }
 
+/** `partnerWithUs` block of the form configuration, rendered by the partner-with-us page. */
+/** One line of the partner-with-us card. */
+export interface TenantPartnerWithUsLine {
+  text: string;
+  /** Css class(es) added to the line. Empty or missing adds none. */
+  class?: string;
+}
+
+export interface TenantPartnerWithUs {
+  /** Card heading. The form stores it as `tittle`; `title` is accepted too. */
+  tittle?: string;
+  title?: string;
+  /**
+   * Card text, one line per entry, each with an optional css class.
+   * Plain strings are accepted too. Entries without text are skipped.
+   */
+  description?: (TenantPartnerWithUsLine | string)[];
+  /** Url of the pattern image shown faded behind the page. No pattern when missing. */
+  backgroundClip?: string;
+  /** Url of the icon at the top of the card. No icon when missing. */
+  emailIcon?: string;
+}
+
 export interface TenantConfig {
   id: string;
   name: string;
@@ -305,4 +328,6 @@ export interface TenantConfig {
   footer?: TenantFooter;
   /** Jago chatbot settings. The chatbot is hidden when this is missing or not enabled. */
   jagochatbot?: TenantJagoChatbot;
+  /** Content of the partner-with-us page. */
+  partnerWithUs?: TenantPartnerWithUs;
 }

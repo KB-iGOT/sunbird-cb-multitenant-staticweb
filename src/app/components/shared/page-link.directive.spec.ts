@@ -1,5 +1,6 @@
 import {
-  PageLinkDirective, isActive, nonEmpty, resolvePortalUrl, scrollToSection, trimTrailingSlashes, writeToClipboard,
+  PageLinkDirective, isActive, nonEmpty, resolveAppPageUrl, resolvePortalUrl, scrollToSection, trimTrailingSlashes,
+  writeToClipboard,
 } from './page-link.directive';
 
 const flushPromises = async (): Promise<void> => {
@@ -147,12 +148,33 @@ describe('page-link helpers', () => {
   });
 });
 
+describe('resolveAppPageUrl', () => {
+  it.each([
+    ['partner-with-us', '/iiidem', '/iiidem/partner-with-us'],
+    ['/partner-with-us', '/iiidem/', '/iiidem/partner-with-us'],
+    ['partner-with-us', '/iiidem/partner-with-us', '/iiidem/partner-with-us'],
+    ['partner-with-us?x=1#top', '/iiidem', '/iiidem/partner-with-us?x=1#top'],
+  ])('puts %s under the tenant id of %s', (url, pathname, expected) => {
+    expect(resolveAppPageUrl(url, pathname)).toBe(expected);
+  });
+
+  it.each(['/', '/partner-with-us'])('keeps the page at the root without a tenant id in %s', pathname => {
+    expect(resolveAppPageUrl('/partner-with-us', pathname)).toBe('/partner-with-us');
+  });
+
+  it('returns absolute and empty urls as is', () => {
+    expect(resolveAppPageUrl('https://example.org/page', '/iiidem')).toBe('https://example.org/page');
+    expect(resolveAppPageUrl('', '/iiidem')).toBe('');
+  });
+});
+
 describe('PageLinkDirective', () => {
   let directive: PageLinkDirective;
   let initService: any;
+  let router: any;
 
   const create = (link: any): PageLinkDirective => {
-    directive = new PageLinkDirective(initService);
+    directive = new PageLinkDirective(initService, router);
     directive.link = link;
     directive.ngOnChanges();
     return directive;
@@ -161,6 +183,7 @@ describe('PageLinkDirective', () => {
   beforeEach(() => {
     jest.useFakeTimers();
     initService = { appConfig: { portalURL: 'https://portal.example.org/' } };
+    router = { navigateByUrl: jest.fn().mockResolvedValue(true) };
   });
 
   afterEach(() => {
@@ -278,7 +301,7 @@ describe('PageLinkDirective', () => {
 
   it('handles a click without a link', () => {
     const event = clickEvent();
-    directive = new PageLinkDirective(initService);
+    directive = new PageLinkDirective(initService, router);
 
     directive.onClick(event);
 
@@ -355,6 +378,83 @@ describe('PageLinkDirective', () => {
     await flushPromises();
 
     expect(directive.copied).toBe(false);
+  });
+
+  describe('page links', () => {
+    const atPath = (pathname: string): void => {
+      jest.spyOn(window, 'location', 'get').mockReturnValue({ pathname } as Location);
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('points at the page under the current tenant id, not the portal url, in the same tab', () => {
+      atPath('/iiidem');
+
+      create({ type: 'page', url: '/partner-with-us' });
+
+      expect(directive.href).toBe('/iiidem/partner-with-us');
+      expect(directive.target).toBeNull();
+      expect(directive.rel).toBeNull();
+    });
+
+    it('points at the page at the root when the tenant comes from the subdomain', () => {
+      atPath('/');
+
+      expect(create({ type: 'page', url: 'partner-with-us' }).href).toBe('/partner-with-us');
+    });
+
+    it('has no href without a url', () => {
+      atPath('/iiidem');
+
+      expect(create({ type: 'page' }).href).toBeNull();
+    });
+
+    it('routes to the page in-app on click', () => {
+      atPath('/iiidem');
+      const event = clickEvent();
+
+      create({ type: 'page', url: 'partner-with-us' }).onClick(event);
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(router.navigateByUrl).toHaveBeenCalledWith('/iiidem/partner-with-us');
+    });
+
+    it.each([
+      ['ctrl', { ctrlKey: true }],
+      ['cmd', { metaKey: true }],
+      ['shift', { shiftKey: true }],
+      ['alt', { altKey: true }],
+      ['middle button', { button: 1 }],
+    ])('lets the browser open the page elsewhere on a %s click', (_case, modifiers) => {
+      atPath('/iiidem');
+      const event = { ...clickEvent(), ...modifiers };
+
+      create({ type: 'page', url: 'partner-with-us' }).onClick(event);
+
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('lets the browser follow an absolute url', () => {
+      atPath('/iiidem');
+      const event = clickEvent();
+
+      create({ type: 'page', url: 'https://example.org/page' }).onClick(event);
+
+      expect(directive.href).toBe('https://example.org/page');
+      expect(event.preventDefault).not.toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
+
+    it('keeps a page link without a url from reloading the page', () => {
+      atPath('/iiidem');
+      const event = clickEvent();
+
+      create({ type: 'page', url: '' }).onClick(event);
+
+      expect(event.preventDefault).toHaveBeenCalled();
+      expect(router.navigateByUrl).not.toHaveBeenCalled();
+    });
   });
 
   it('clears the pending copied timeout on destroy', () => {

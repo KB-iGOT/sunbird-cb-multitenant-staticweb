@@ -44,6 +44,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://cdn.userway.org" crossorigin>
 
 <!-- Santali - Ol Chiki -->
 <link
@@ -53,5 +54,37 @@
 </head>
 <body>
   <app-root></app-root>
+  <!--
+    UserWay accessibility widget, attached once after the page has loaded and the browser is idle,
+    so it does not slow the first render. Its floating icon is hidden by styles.scss unless
+    InitService adds `show-accessibility-icon` to <body> (page config `accessibilityWidget.showFloatingIcon`).
+    No `integrity` hash: widget.js is unversioned and UserWay changes it, so a pinned hash would go
+    stale and the browser would block the script.
+  -->
+  <script>
+    (function () {
+      var attached = false
+      function attach() {
+        if (attached) { return }
+        attached = true
+        var el = document.createElement('script')
+        el.src = 'https://cdn.userway.org/widget.js'
+        el.async = true
+        el.setAttribute('data-account', 'pam3S93IQ7')
+        document.body.appendChild(el)
+      }
+      function schedule() {
+        if (typeof window.requestIdleCallback === 'function') {
+          window.requestIdleCallback(attach, { timeout: 3000 })
+        } else {
+          window.setTimeout(attach, 1500)
+        }
+      }
+      if (document.readyState === 'complete') { schedule() }
+      else { window.addEventListener('load', schedule, { once: true }) }
+      // still attach when `load` is held up by a slow third-party request
+      window.setTimeout(attach, 5000)
+    })()
+  </script>
 </body>
 </html>

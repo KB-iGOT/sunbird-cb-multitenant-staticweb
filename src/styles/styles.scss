@@ -1637,3 +1637,9 @@ sb-uic-sliders {
 .translated-content {
   font-family: 'Noto Sans Ol Chiki', sans-serif !important;
 }
+
+// UserWay floating icon is hidden unless the page configuration sets
+// `accessibilityWidget.showFloatingIcon` (InitService then adds `show-accessibility-icon` to <body>)
+body:not(.show-accessibility-icon) #userwayAccessibilityIcon {
+  display: none !important;
+}

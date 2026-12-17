@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { AppModule, ENVIRONMENT, appInitializer } from './app.module';
 import { AppRoutingModule } from './app-routing.module';
 import { ThemeHostComponent } from './theme-host/theme-host.component';
+import { PartnerWithUsComponent } from './components/partner-with-us/partner-with-us.component';
 
 describe('AppModule', () => {
   it('is defined with its environment token', () => {
@@ -44,10 +45,12 @@ describe('AppModule', () => {
 });
 
 describe('AppRoutingModule', () => {
-  it('renders the theme host for the root and for a single tenant id segment', () => {
+  it('renders the partner-with-us page on its own and under a tenant id, then the theme host for the root and a single tenant id segment', () => {
     TestBed.configureTestingModule({ imports: [AppRoutingModule] });
 
     expect(TestBed.inject(Router).config).toEqual([
+      { path: 'partner-with-us', component: PartnerWithUsComponent },
+      { path: ':id/partner-with-us', component: PartnerWithUsComponent },
       { path: ':id', component: ThemeHostComponent },
       { path: '', component: ThemeHostComponent },
     ]);

@@ -11,6 +11,8 @@ const DEFAULT_INTERVAL_MS = 4000;
 interface PlacedOrbitItem extends OrbitItem {
   left: number;
   top: number;
+  /** CSS `url()` of the icon, used as a mask so the icon takes the theme colour */
+  iconMask: string | null;
 }
 
 /**
@@ -41,6 +43,7 @@ export class OrbitCarouselComponent implements OnChanges, OnDestroy {
         ...item,
         left: 50 + ITEM_RING_RADIUS * Math.cos(angle),
         top: 50 + ITEM_RING_RADIUS * Math.sin(angle),
+        iconMask: item.icon ? `url("${item.icon.replace(/"/g, '\\"')}")` : null,
       };
     });
     this.activeIndex = 0;

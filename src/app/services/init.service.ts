@@ -7,6 +7,8 @@ import { SbUiResolverService } from '@sunbird-cb/resolver-v2'
 import { environment } from 'src/environments/environment'
 import { TranslateService } from '@ngx-translate/core'
 import { TenantAppConfig } from '../models/tenant.interface'
+import { applyAccessibilityIconConfig } from './accessibility-widget'
+import { getTenantIdFromPath } from '../constant/app-pages'
 
 const API_END_POINTS = {
   FORM_READ: `/apis/v1/form/read`,
@@ -59,6 +61,7 @@ export class InitService {
     this.configDetails = configDetails || {}
     this.appConfigDetails = InitService.resolveAppConfig(configDetails)
     this.baseUrl = this.appConfigDetails.baseUrl
+    applyAccessibilityIconConfig(this.configDetails)
   }
 
   async init() {
@@ -95,7 +98,8 @@ export class InitService {
   }
 
   private getSubTypeFromUrl(): string {
-    const id = window.location.pathname.split('/').filter(Boolean)[0]
+    // a page path such as '/partner-with-us' is not a tenant id
+    const id = getTenantIdFromPath(window.location.pathname)
     if (id) {
       return id
     }
