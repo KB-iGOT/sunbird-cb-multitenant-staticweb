@@ -176,8 +176,8 @@ describe('InitService', () => {
       ['localhost', 'localhost'],
       ['www', 'www.example.org'],
       ['an empty host', ''],
-    ])('falls back to experience on %s', async (_case, hostname) => {
-      expect(await subTypeFor('/', hostname)).toBe('experience')
+    ])('falls back to adikarmayogi on %s', async (_case, hostname) => {
+      expect(await subTypeFor('/', hostname)).toBe('adikarmayogi')
     })
   })
 
