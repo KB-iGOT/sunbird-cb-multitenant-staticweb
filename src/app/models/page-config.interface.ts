@@ -106,12 +106,52 @@ export interface HeroStatistic {
   value: string;
   label: string;
   active?: boolean;
+  /**
+   * Field of the statistics API response that holds this count, e.g. `karmayogiOnboarded`.
+   * Used only when `statisticsApiCall` is true; `value` stays shown when the field is missing.
+   */
+  apiKey?: string;
+  /**
+   * True: the API count is shown in units, e.g. 20163142 -> "20 Million+".
+   * False or missing: the plain count is shown, e.g. 20163142.
+   */
+  applyUnits?: boolean;
+  /** Units for this statistic only, used when `applyUnits` is true; replaces the section's `statisticsFormat`. */
+  format?: StatisticFormat;
+}
+
+/** A unit an API count is rounded down to, e.g. `{ "value": 1000000, "label": "Million" }`. */
+export interface StatisticUnit {
+  /** The count the unit starts at. */
+  value: number;
+  /** Text after the number, e.g. "Million". */
+  label: string;
+}
+
+/**
+ * How an API count is shown. With `units`, the largest unit the count reaches is used:
+ * 20163142 with Million/Thousand units and suffix "+" shows "20 Million+".
+ * Without units (or below the smallest unit) the plain count is shown: 20163142.
+ */
+export interface StatisticFormat {
+  units?: StatisticUnit[];
+  /** Text after a unit, e.g. "+". Not added to a plain count. */
+  suffix?: string;
 }
 
 export interface HeroBannerData {
   /** Passed as is to `sb-uic-sliders`. */
   sliderData?: { active?: boolean; styleData?: any; sliders?: any[] };
   statistics?: HeroStatistic[];
+  /** When true, the statistics with an `apiKey` take their value from `statisticsApiUrl`. */
+  statisticsApiCall?: boolean;
+  /**
+   * Full url of the statistics JSON, called as is (no base url is added), e.g.
+   * `https://igotkarmayogi.gov.in/assets/jsonfiles/configurations.json`. No call is made without it.
+   */
+  statisticsApiUrl?: string;
+  /** Units for the statistics with `applyUnits: true`; a statistic can replace it with its own `format`. */
+  statisticsFormat?: StatisticFormat;
 }
 
 export interface HeroBannerStyle {
