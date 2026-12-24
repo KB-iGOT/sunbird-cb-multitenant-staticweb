@@ -46,6 +46,7 @@ describe('InitService', () => {
         contentHost: environment.contentHost,
         baseUrl: environment.baseUrl,
         portalURL: environment.portalURL,
+        externalPortalURL: environment.portalURL,
         learnerPortalURL: environment.learnerPortalURL,
         telmetryUrl: environment.telmetryUrl,
       })
@@ -57,6 +58,7 @@ describe('InitService', () => {
         contentHost: 'https://content.org',
         baseUrl: 'https://base.org',
         portalURL: 'https://portal.org',
+        externalPortalURL: 'https://external-portal.org',
         learnerPortalURL: 'https://learner.org',
         telmetryUrl: 'https://telemetry.org',
       }
@@ -77,10 +79,18 @@ describe('InitService', () => {
       expect(service.appConfig.learnerPortalURL).toBe('https://portal.org')
     })
 
+    it('uses the tenant portal url as the external portal url when that is not set', async () => {
+      http.post.mockReturnValue(formResponse({ appConfig: { portalURL: 'https://portal.org' } }))
+
+      await service.init()
+
+      expect(service.appConfig.externalPortalURL).toBe('https://portal.org')
+    })
+
     it('uses empty strings when neither the configuration nor the environment sets a value', async () => {
       const saved = { ...environment }
       Object.assign(environment, {
-        contentBucket: '', contentHost: '', baseUrl: '', portalURL: '', learnerPortalURL: '', telmetryUrl: '',
+        contentBucket: '', contentHost: '', baseUrl: '', portalURL: '', externalPortalURL: '', learnerPortalURL: '', telmetryUrl: '',
       })
       http.post.mockReturnValue(formResponse({}))
 
@@ -88,7 +98,7 @@ describe('InitService', () => {
 
       Object.assign(environment, saved)
       expect(service.appConfig).toEqual({
-        contentBucket: '', contentHost: '', baseUrl: '', portalURL: '', learnerPortalURL: '', telmetryUrl: '',
+        contentBucket: '', contentHost: '', baseUrl: '', portalURL: '', externalPortalURL: '', learnerPortalURL: '', telmetryUrl: '',
       })
     })
   })

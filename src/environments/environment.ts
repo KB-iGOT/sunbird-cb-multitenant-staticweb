@@ -19,6 +19,8 @@ export const environment: IEnvironment = {
   contentBucket: getEnvValue('contentBucket', 'assets/public'),
   baseUrl: getEnvValue('baseUrl', 'https://iiidem.dev.karmayogibharat.net'),
   portalURL: getEnvValue('portalURL', 'https://iiidem-portal.dev.karmayogibharat.net'),
+  /** Empty unless configured, so InitService falls back to the portal url of the tenant. */
+  externalPortalURL: getEnvValue('externalPortalURL', ''),
   learnerPortalURL: getEnvValue('portalURL', 'https://portal.dev.karmayogibharat.net'),
   telmetryUrl: getEnvValue('telmetryUrl', 'https://iiidem-portal.dev.karmayogibharat.net'),
   chatbotApiUrl: getEnvValue('chatbotApiUrl', 'https://tribot.tribal.gov.in/api/v1'),
@@ -31,6 +33,7 @@ interface IEnvironment {
   contentBucket: string
   baseUrl: string,
   portalURL: string
+  externalPortalURL: string
   learnerPortalURL: string
   telmetryUrl: string
   chatbotApiUrl: string

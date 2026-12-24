@@ -510,7 +510,15 @@ describe('DefaultThemeComponent', () => {
       expect(component.navItems).toEqual([]);
     });
 
-    it('scrolls to the configured section', () => {
+    it('ignores the object form of navigation used by the MyBharat header', () => {
+      init(config => {
+        config.navigation = { active: true, items: [{ label: 'Home', type: 'scroll', sectionId: 'hero' }] };
+      });
+
+      expect(component.navItems).toEqual([]);
+    });
+
+        it('scrolls to the configured section', () => {
       const [, about] = initWithNavigation().navItems;
       const section: any = document.createElement('section');
       section.id = 'about';

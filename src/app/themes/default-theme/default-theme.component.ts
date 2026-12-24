@@ -213,7 +213,8 @@ private readonly EXCLUDED_TAGS: string[] = [
 
   /** Keeps the enabled navigation items and resolves what each of them does on click. */
   private resolveNavigation(): void {
-    const navigation: TenantNavigation[] = (this.tenant && this.tenant.navigation) || [];
+    // The MyBharat header uses an object form of `navigation`; only the array form applies here.
+    const navigation: TenantNavigation[] = Array.isArray(this.tenant?.navigation) ? this.tenant!.navigation : [];
     console.log('navigation--', navigation)
     this.navItems = navigation
       .filter(nav => nav && DefaultThemeComponent.isNavEnabled(nav))

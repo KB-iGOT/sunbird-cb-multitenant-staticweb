@@ -5,7 +5,8 @@ import { TenantConfig } from '../models/tenant.interface'
 /**
  * Root component of the landing page routes. Reads the tenant configuration
  * loaded by InitService (APP_INITIALIZER) and renders the theme named by
- * `themeName`. A missing or unknown name renders the default theme.
+ * `themeName`, or by `theme.themeName` when the configuration has no root level name.
+ * A missing or unknown name renders the default theme.
  */
 @Component({
   selector: 'app-theme-host',
@@ -22,6 +23,8 @@ export class ThemeHostComponent implements OnInit {
 
   ngOnInit(): void {
     this.themeConfig = this.initService.configDetails ?? null
-    this.themeName = this.themeConfig?.themeName ?? ''
+    // First non-empty name wins: an empty root name still falls back to theme.themeName.
+    const themeNames = [this.themeConfig?.themeName, this.themeConfig?.theme?.themeName]
+    this.themeName = themeNames.find(name => !!name) ?? ''
   }
 }

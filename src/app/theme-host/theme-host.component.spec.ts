@@ -9,12 +9,15 @@ class DefaultThemeStubComponent {}
 @Component({ selector: 'app-dpi-theme', template: '<div class="dpi-theme-stub"></div>' })
 class DpiThemeStubComponent {}
 
+@Component({ selector: 'app-mybharat-theme', template: '<div class="mybharat-theme-stub"></div>' })
+class MybharatThemeStubComponent {}
+
 describe('ThemeHostComponent', () => {
   let fixture: ComponentFixture<ThemeHostComponent>
 
   const create = (themeConfig: any): ThemeHostComponent => {
     TestBed.configureTestingModule({
-      declarations: [ThemeHostComponent, DefaultThemeStubComponent, DpiThemeStubComponent],
+      declarations: [ThemeHostComponent, DefaultThemeStubComponent, DpiThemeStubComponent, MybharatThemeStubComponent],
       providers: [{ provide: InitService, useValue: { configDetails: themeConfig } }],
     })
     fixture = TestBed.createComponent(ThemeHostComponent)
@@ -34,6 +37,34 @@ describe('ThemeHostComponent', () => {
     expect(component.themeName).toBe('dpi')
     expect(rendersDpiTheme()).toBe(true)
     expect(rendersDefaultTheme()).toBe(false)
+  })
+
+  it('renders only the mybharat theme when the configuration names it', () => {
+    create({ themeName: 'mybharat' })
+
+    expect(fixture.nativeElement.querySelector('.mybharat-theme-stub')).not.toBeNull()
+    expect(rendersDefaultTheme()).toBe(false)
+    expect(rendersDpiTheme()).toBe(false)
+  })
+
+  it('renders the mybharat theme named inside the theme block', () => {
+    create({ theme: { themeName: 'mybharat' } })
+
+    expect(fixture.nativeElement.querySelector('.mybharat-theme-stub')).not.toBeNull()
+    expect(rendersDefaultTheme()).toBe(false)
+  })
+
+  it('prefers the root level theme name over the theme block', () => {
+    create({ themeName: 'dpi', theme: { themeName: 'mybharat' } })
+
+    expect(rendersDpiTheme()).toBe(true)
+    expect(fixture.nativeElement.querySelector('.mybharat-theme-stub')).toBeNull()
+  })
+
+  it('keeps the default theme when the theme block only names a colour class', () => {
+    create({ theme: { themeName: 'theme-teal' } })
+
+    expect(rendersDefaultTheme()).toBe(true)
   })
 
   it('stores the resolved configuration and renders the default theme by name', () => {

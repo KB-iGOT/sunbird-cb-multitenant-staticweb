@@ -3,6 +3,7 @@ export interface TenantAppConfig {
   contentHost: string;
   baseUrl: string;
   portalURL: string;
+  externalPortalURL: string;
   learnerPortalURL: string;
   telmetryUrl: string;
 }
@@ -12,12 +13,20 @@ export interface TenantTheme {
   secondaryColor: string;
   backgroundColor: string;
   textColor: string;
+  /** Colour class of the page; also selects the landing page theme when the root `themeName` is missing. */
+  themeName?: string;
 }
 
 export interface TenantBranding {
   logo: string;
   favicon: string;
   companyName: string;
+  /** Optional width of the complete landing-page header, for example `80%` or `1200px`. */
+  headerWidth?: string;
+  /** Optional horizontal padding of the complete header, for example `24px`. */
+  headerPaddingHorizontal?: string;
+  /** Optional vertical padding of the complete header, for example `12px`. */
+  headerPaddingVertical?: string;
   height?: string;
   width?: string;
 }
@@ -75,6 +84,271 @@ export interface ResolvedNavItem {
   sectionId: string;
   copyText: string;
   copiedLabel: string;
+}
+
+export type TenantNavigationItemType = 'scroll' | 'internal' | 'external' | 'dropdown' | 'login';
+
+export interface TenantNavigationItemStyle {
+  backgroundColor?: string;
+  textColor?: string;
+  fontSize?: string;
+  fontWeight?: string | number;
+  borderColor?: string;
+  borderWidth?: string;
+  borderRadius?: string;
+  width?: string;
+  height?: string;
+  padding?: string;
+}
+
+export interface TenantNavigationItem {
+  label: string;
+  icon?: string;
+  active?: boolean;
+  type: TenantNavigationItemType;
+  url?: string;
+  sectionId?: string;
+  newTab?: boolean;
+  style?: TenantNavigationItemStyle;
+  children?: TenantNavigationItem[];
+}
+
+export interface TenantHeaderNavbar {
+  active?: boolean;
+  height?: string;
+  width?: string;
+  maxWidth?: string;
+  backgroundColor?: string;
+  paddingHorizontal?: string;
+  paddingVertical?: string;
+  navigationButtonSpacing?: string;
+  navigationAlignment?: 'left' | 'center' | 'right' | 'start' | 'end';
+  borderRadius?: string;
+  dropdownWidth?: string;
+  dropdownBackgroundColor?: string;
+  dropdownItemSpacing?: string;
+  dropdownBorderRadius?: string;
+}
+
+/** Common style for every navigation button and dropdown child except Login. */
+export type TenantNavigationButtonStyle =
+  Pick<TenantNavigationItemStyle, 'backgroundColor' | 'textColor' | 'fontSize' | 'fontWeight' | 'padding'>;
+
+/**
+ * Object form of `navigation`, used by the MyBharat header. The array form is the
+ * existing navigation of the other themes and keeps its meaning there.
+ */
+export interface TenantNavigationSection {
+  active?: boolean;
+  alignment?: 'left' | 'center' | 'right' | 'start' | 'end';
+  buttonSpacing?: string;
+  buttonStyle?: TenantNavigationButtonStyle;
+  loginStyle?: TenantNavigationItemStyle;
+  dropdown?: { width?: string; backgroundColor?: string; itemSpacing?: string; borderRadius?: string };
+  items?: TenantNavigationItem[];
+}
+
+export interface TenantResponsiveBanners {
+  xs?: string;
+  s?: string;
+  xl?: string;
+  xxl?: string;
+  /** Older slider configurations may also provide these two sizes. */
+  m?: string;
+  l?: string;
+}
+
+export interface TenantHeroTextStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  textColor?: string;
+  fontWeight?: string | number;
+  fontStyle?: string;
+  lineHeight?: string | number;
+  letterSpacing?: string;
+  textAlign?: 'left' | 'center' | 'right' | 'justify';
+  margin?: string;
+  /** Gradient text fill; used by the heading. */
+  backgroundGradient?: string;
+}
+
+/** A plain string is shorthand for `{ text }` with the stylesheet defaults. */
+export interface TenantHeroText {
+  active?: boolean;
+  text?: string;
+  style?: TenantHeroTextStyle;
+  responsive?: TenantHeroTextStyle;
+}
+
+export interface TenantHeroAccent {
+  active?: boolean;
+  width?: string;
+  height?: string;
+  backgroundColor?: string;
+  margin?: string;
+}
+
+export interface TenantHeroSlide {
+  active?: boolean;
+  /** One image for every breakpoint; `banners` entries override it per breakpoint. */
+  image?: string;
+  banners?: TenantResponsiveBanners;
+  alt?: string;
+  redirectUrl?: string;
+  queryParams?: { [key: string]: string | number | boolean };
+  title?: string;
+}
+
+export type TenantHeroImageAlignment = 'left' | 'center' | 'right';
+export type TenantHeroCarouselShape = 'default' | 'rounded' | 'square' | 'oval' | 'custom';
+
+/** Deliberately small image contract; layout details stay in the component stylesheet. */
+export interface TenantHeroImage {
+  active?: boolean;
+  url?: string;
+  alt?: string;
+  width?: string;
+  height?: string;
+  alignment?: TenantHeroImageAlignment;
+}
+
+export interface TenantHeroStatisticTextStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  textColor?: string;
+  textAlign?: 'left' | 'center' | 'right';
+  /** @deprecated Former name of `textAlign`. */
+  textAlignment?: 'left' | 'center' | 'right';
+  fontWeight?: string | number;
+}
+
+export interface TenantHeroStatisticText {
+  text?: string;
+  /** Overrides the section's common `titleStyle`/`descriptionStyle` for this item only. */
+  style?: TenantHeroStatisticTextStyle;
+}
+
+export interface TenantHeroStatistic {
+  active?: boolean;
+  icon?: string;
+  iconAlt?: string;
+  title?: string | TenantHeroStatisticText;
+  description?: string | TenantHeroStatisticText;
+}
+
+export interface TenantYouthRegistrationImage {
+  url?: string;
+  alt?: string;
+}
+
+export interface TenantYouthRegistrationImages {
+  active?: boolean;
+  images?: Array<string | TenantYouthRegistrationImage> |
+    { [key: string]: string | TenantYouthRegistrationImage };
+  /** Text shown in the final overlapping circle. */
+  text?: string;
+  /** Older alias retained for backward compatibility. */
+  badgeText?: string;
+}
+
+export interface TenantHeroSection {
+  active?: boolean;
+  styleData?: any;
+  content?: {
+    topAccent?: TenantHeroAccent;
+    tagline?: string | TenantHeroText;
+    heading?: string | TenantHeroText;
+    subheading?: string | TenantHeroText;
+    description?: string | TenantHeroText;
+    /** Common style for the description and subheading; each block's own `style` overrides it. */
+    bodyStyle?: TenantHeroTextStyle;
+    bottomAccent?: TenantHeroAccent;
+    registrationCard?: {
+      active?: boolean;
+      icon?: string;
+      iconAlt?: string;
+      text?: string | TenantHeroText;
+      image?: TenantHeroImage;
+      /** Optional overlapping youth avatars. When valid, these replace the legacy image. */
+      'youth-register-images'?: TenantYouthRegistrationImages;
+    };
+  };
+  sliderData?: {
+    active?: boolean;
+    styleData?: {
+      shape?: TenantHeroCarouselShape;
+      [key: string]: unknown;
+    };
+    indicators?: any;
+    sliders?: TenantHeroSlide[];
+    decorativeImages?: {
+      upperLeft?: string;
+      upperRight?: string;
+      lowerRight?: string;
+    };
+  };
+  statistics?: {
+    active?: boolean;
+    backgroundColor?: string;
+    /** Common typography for every item; an item's own `style` overrides it. */
+    titleStyle?: TenantHeroStatisticTextStyle;
+    descriptionStyle?: TenantHeroStatisticTextStyle;
+    items?: TenantHeroStatistic[];
+  };
+  marquee?: {
+    active?: boolean;
+    styleData?: any;
+    items?: Array<string | { active?: boolean; text?: string }>;
+  };
+}
+
+export interface ResolvedHeroText {
+  active: boolean;
+  text: string;
+  style: { [key: string]: string };
+}
+
+export interface ResolvedHeroSlide extends TenantHeroSlide {
+  banners: Required<Pick<TenantResponsiveBanners, 'xs' | 's' | 'xl' | 'xxl'>>;
+}
+
+/** Common typography shared by every information item in the volunteer section. */
+export interface TenantVolunteerInformationTextStyle {
+  fontFamily?: string;
+  fontSize?: string;
+  color?: string;
+  fontWeight?: string | number;
+}
+
+export interface TenantVolunteerInformationSection {
+  enabled?: boolean;
+  /** Optional section width. Defaults to 95% and remains centered. */
+  width?: string;
+  /** Shared by highlighted title text, the vertical title rule and item separators. */
+  accentColor?: string;
+  heading?: string;
+  title?: {
+    highlight?: string;
+    text?: string;
+    subText?: string;
+  };
+  titleStyle?: TenantVolunteerInformationTextStyle;
+  descriptionStyle?: TenantVolunteerInformationTextStyle;
+  items?: Array<{
+    icon?: string;
+    title?: string;
+    description?: string;
+  }>;
+  image?: {
+    src?: string;
+    height?: string;
+    width?: string;
+  };
+}
+
+export interface ResolvedNavigationItem extends TenantNavigationItem {
+  styleMap: { [key: string]: string };
+  children: ResolvedNavigationItem[];
 }
 
 export interface TenantFeature {
@@ -239,6 +513,21 @@ export interface TenantFooter {
   align?: 'left' | 'center' | 'right';
 }
 
+/** Compact API contract for the independent footer information strip. */
+export interface TenantFooterSection {
+  enabled?: boolean;
+  backgroundColor?: string;
+  fontSize?: string;
+  logo?: {
+    src?: string;
+    alt?: string;
+    width?: string;
+    height?: string;
+  };
+  leftText?: string;
+  items?: string[];
+}
+
 export interface TenantContent {
   title: string;
   subtitle: string;
@@ -260,8 +549,67 @@ export interface TenantContent {
   trainingPrograms?: TenantTrainingPrograms;
   internationalTraining?: TenantInternationalTraining;
   partners?: TenantPartners;
+  /**
+   * The default themes use `stripWidgetData`; the MY Bharat theme uses the
+   * `TenantShowcasedCourseSection` form with a top-level `strips` array.
+   */
   showcasedCourses?: any;
+  /** @deprecated Former name of the MY Bharat `showcasedCourses`, read when that has no `strips`. */
+  'custom-showcasedCourses'?: TenantShowcasedCourseSection;
   footer?: TenantFooter;
+}
+
+export interface TenantShowcasedCourseStyle {
+  height?: string;
+  width?: string;
+  backgroundColor?: string;
+  titleColor?: string;
+  titleFontSize?: string;
+  titleFontWeight?: string | number;
+  titleUnderlineColor?: string;
+  descriptionColor?: string;
+  /** @deprecated Former name of `descriptionColor`. */
+  descriptionTextColor?: string;
+  descriptionFontSize?: string;
+  descriptionFontWeight?: string | number;
+  descriptionTextAlignment?: 'left' | 'center' | 'right' | 'justify';
+  /** Defaults to the rendered title width; accepts CSS widths such as `48px` or `60%`. */
+  titleUnderlineWidth?: string;
+}
+
+export interface TenantShowcasedCourseStrip {
+  active?: boolean;
+  key: string;
+  sectionId: string;
+  title: string;
+  /** Optional copy rendered below this strip's heading. */
+  description?: string;
+  styleData?: TenantShowcasedCourseStyle;
+  /** Also accepted here for compatibility with flat Form API strip schemas. */
+  titleUnderlineWidth?: string;
+  [key: string]: any;
+}
+
+export interface TenantShowcasedCourseSection {
+  active?: boolean;
+  /** Common style of every strip; a strip's own `styleData` overrides it. */
+  styleData?: TenantShowcasedCourseStyle;
+  /** MY Bharat form (`content.showcasedCourses`). */
+  strips?: TenantShowcasedCourseStrip[];
+  /** Former form (`content['custom-showcasedCourses']`). */
+  stripWidgetData?: {
+    strips?: TenantShowcasedCourseStrip[];
+    [key: string]: any;
+  };
+}
+
+export interface ResolvedShowcasedCourseStrip {
+  key: string;
+  sectionId: string;
+  title: string;
+  description: string;
+  style: { [key: string]: string };
+  widgetData: { [key: string]: any; strips: TenantShowcasedCourseStrip[] };
 }
 
 export interface TenantContact {
@@ -298,11 +646,29 @@ export interface TenantConfig {
   appConfig?: Partial<TenantAppConfig>;
   theme: TenantTheme;
   branding: TenantBranding;
-  navigation: TenantNavigation[];
+  /** An array for the default themes; an object (`TenantNavigationSection`) for the MyBharat header. */
+  navigation: TenantNavigation[] | TenantNavigationSection;
+  /** Optional header-only navigation; the existing hero `navigation` remains independent. */
+  /** Header container and brand section of the MyBharat header. */
+  'header-navbar'?: TenantHeaderNavbar;
+  /** @deprecated Former name of `header-navbar`, read only when `header-navbar` is absent. */
+  'custom-header-navbar'?: TenantHeaderNavbar;
+  /** @deprecated Former array form of `navigation.items`, read only when `navigation` is not an object. */
+  'custom-navigation'?: TenantNavigationItem[];
+  /** Optional replacement for the legacy hero. It is used only when explicitly active. */
+  'hero-section'?: TenantHeroSection;
+  /** @deprecated Former name of `hero-section`, still read when `hero-section` is absent. */
+  'custom-hero-section'?: TenantHeroSection;
+  /** Optional vision/strategy section. It is rendered only when explicitly enabled. */
+  'volunteer-information'?: TenantVolunteerInformationSection;
   content: TenantContent;
   contact: TenantContact;
   /** Footer block as stored by the form (`content.footer` is also supported). */
   footer?: TenantFooter;
   /** Jago chatbot settings. The chatbot is hidden when this is missing or not enabled. */
   jagochatbot?: TenantJagoChatbot;
+  /** Independent textual footer strip, rendered only when explicitly enabled. */
+  'footer-section'?: TenantFooterSection;
+  /** @deprecated Former name of `footer-section`, read when `footer-section` is absent. */
+  'custom-footer-section'?: TenantFooterSection;
 }

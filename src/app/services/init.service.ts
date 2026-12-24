@@ -39,7 +39,7 @@ export class InitService {
 
   }
 
-  formReadData(request: any): Observable<any> {
+   formReadData(request: any): Observable<any> {
     return this.http.post<any>(API_END_POINTS.FORM_READ, request)
   }
 
@@ -50,6 +50,8 @@ export class InitService {
       contentHost: appConfig.contentHost || environment.contentHost || '',
       baseUrl: appConfig.baseUrl || environment.baseUrl || '',
       portalURL: appConfig.portalURL || environment.portalURL || '',
+      externalPortalURL: [appConfig.externalPortalURL, environment.externalPortalURL,
+        appConfig.portalURL, environment.portalURL].find(value => Boolean(value)) ?? '',
       learnerPortalURL: appConfig.learnerPortalURL || appConfig.portalURL || environment.learnerPortalURL || '',
       telmetryUrl: appConfig.telmetryUrl || environment.telmetryUrl || '',
     }

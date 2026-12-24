@@ -1,6 +1,7 @@
 <ng-container [ngSwitch]="themeName">
   <ng-container *ngSwitchCase="'default'" [ngTemplateOutlet]="defaultTheme"></ng-container>
   <ng-container *ngSwitchCase="'dpi'" [ngTemplateOutlet]="dpiTheme"></ng-container>
+  <ng-container *ngSwitchCase="'mybharat'" [ngTemplateOutlet]="mybharatTheme"></ng-container>
   <ng-container *ngSwitchDefault [ngTemplateOutlet]="defaultTheme"></ng-container>
 </ng-container>
 
@@ -11,4 +12,8 @@
 
 <ng-template #dpiTheme>
   <app-dpi-theme></app-dpi-theme>
+</ng-template>
+
+<ng-template #mybharatTheme>
+  <app-mybharat-theme></app-mybharat-theme>
 </ng-template>

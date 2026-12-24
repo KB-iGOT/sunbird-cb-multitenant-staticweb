@@ -8,6 +8,7 @@ import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
 import { ThemeHostComponent } from './theme-host/theme-host.component';
 import { DefaultThemeComponent } from './themes/default-theme/default-theme.component';
+import { MybharatThemeComponent } from './themes/mybharat-theme/mybharat-theme.component';
 import { DpiThemeComponent } from './themes/dpi-theme/dpi-theme.component';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core'
 import {
@@ -46,6 +47,7 @@ export const appInitializer = (initSvc: InitService, telemetrySvc: AppTelemetryS
     AppComponent,
     ThemeHostComponent,
     DefaultThemeComponent,
+    MybharatThemeComponent,
   ],
   imports: [
     BrowserModule,
