@@ -1,4 +1,5 @@
-import { Component, OnInit, ViewEncapsulation, AfterViewInit, ElementRef, ViewChild, OnDestroy } from '@angular/core';
+import { Component, OnInit, ViewEncapsulation, AfterViewInit, ElementRef, ViewChild, OnDestroy, SkipSelf } from '@angular/core';
+import { WidgetContentLibService } from '@sunbird-cb/consumption';
 import { TenantService } from '../../services/tenant.service';
 import {
   ResolvedGalleryDecoration,
@@ -20,11 +21,35 @@ import { LANGUAGES } from '../../constant/app.constant';
 import { resolveJagoChatbot } from '../../chatbot/chatbot.config';
 import { HttpClient } from '@angular/common/http';
 import { timeout } from 'rxjs/operators';
+import { resolvePortalUrl } from '../../components/shared/page-link.directive';
+
+/** Opens showcased courses on `showcasedCourses.courseRedirectUrl`; without a valid url the library's own redirection applies. */
+export function withCourseRedirect(shared: WidgetContentLibService, initService: InitService): WidgetContentLibService {
+  const scoped: WidgetContentLibService = Object.create(shared);
+  scoped.getResourseLink = (content, ...args) => {
+    const path = String(initService.configDetails?.content?.showcasedCourses?.courseRedirectUrl ?? '').trim()
+      .replace(/\{identifier\}/g, match => content?.identifier ? encodeURIComponent(content.identifier) : match);
+    const url = resolvePortalUrl(path, initService.appConfig?.portalURL);
+    if (!/^https?:\/\/[^\s{}]+$/i.test(url)) {
+      return shared.getResourseLink(content, ...args);
+    }
+    window.open(url, '_blank', 'noopener');
+    // without `publicCard` the library does not open its default url as well
+    return shared.getResourseLink({ ...content, publicCard: undefined }, ...args);
+  };
+  return scoped;
+}
+
 @Component({
   selector: 'app-default-theme',
   templateUrl: './default-theme.component.html',
   styleUrls: ['./default-theme.component.scss'],
   encapsulation: ViewEncapsulation.None,
+  providers: [{
+    provide: WidgetContentLibService,
+    useFactory: withCourseRedirect,
+    deps: [[new SkipSelf(), WidgetContentLibService], InitService],
+  }],
 })
 export class DefaultThemeComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Sections that render an accent image along with their title */
@@ -157,7 +182,7 @@ private readonly EXCLUDED_TAGS: string[] = [
     this.logoHeight = this.normalizeLogoDimension(this.tenant?.branding?.height, 'height');
     this.logoWidth = this.normalizeLogoDimension(this.tenant?.branding?.width, 'width');
     this.normalizeSliderBanners();
-    this.baseURl = this.initService.appConfig.portalURL;
+    this.baseURl = this.initService.appConfig?.portalURL;
     if(this.tenant && this.tenant.content &&
       this.tenant.content.showcasedCourses &&
       this.tenant.content.showcasedCourses.stripWidgetData && this.tenant.content.showcasedCourses.stripWidgetData.strips &&

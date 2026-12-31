@@ -552,6 +552,10 @@ export interface TenantContent {
   /**
    * The default themes use `stripWidgetData`; the MY Bharat theme uses the
    * `TenantShowcasedCourseSection` form with a top-level `strips` array.
+   *
+   * `courseRedirectUrl` (default theme only, optional): url a course card opens, either absolute
+   * http(s) or relative to the portal url. `{identifier}` is replaced by the course identifier, e.g.
+   * `/public/toc/{identifier}/overview`. When missing or invalid the default course page opens.
    */
   showcasedCourses?: any;
   /** @deprecated Former name of the MY Bharat `showcasedCourses`, read when that has no `strips`. */

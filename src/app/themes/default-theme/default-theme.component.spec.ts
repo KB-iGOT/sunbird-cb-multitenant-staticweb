@@ -1,7 +1,15 @@
+import { HttpClient } from '@angular/common/http';
 import { ElementRef } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { ActivatedRoute, Router } from '@angular/router';
+import { WidgetContentLibService } from '@sunbird-cb/consumption';
 import { readFileSync } from 'fs';
 import { of, Subject, throwError } from 'rxjs';
-import { DefaultThemeComponent } from './default-theme.component';
+import { EventService } from '../../services/event.service';
+import { InitService } from '../../services/init.service';
+import { AppTelemetryService } from '../../services/telemetry.service';
+import { TenantService } from '../../services/tenant.service';
+import { DefaultThemeComponent, withCourseRedirect } from './default-theme.component';
 
 describe('DefaultThemeComponent', () => {
   let component: DefaultThemeComponent;
@@ -177,6 +185,135 @@ describe('DefaultThemeComponent', () => {
       });
       expect(sliders[1].banners).toEqual({});
       expect(sliders[2].banners).toBeUndefined();
+    });
+  });
+
+  describe('showcased course redirection', () => {
+    const content = { identifier: 'do_1', batchId: 'b1', publicCard: { baseUrl: 'https://example.com' } };
+    const urlData = { url: '/app/toc/do_1/overview', queryParams: { batchId: 'b1' } };
+    let shared: any;
+    let open: jest.SpyInstance;
+
+    const click = (courseRedirectUrl: any, course: any = content): Promise<any> => {
+      initService.configDetails = tenant({ showcasedCourses: { courseRedirectUrl } });
+      return withCourseRedirect(shared, initService).getResourseLink(course);
+    };
+
+    beforeEach(() => {
+      shared = { getResourseLink: jest.fn().mockResolvedValue(urlData), telemetryData: new Subject() };
+      open = jest.spyOn(window, 'open').mockReturnValue(null);
+    });
+
+    it.each([
+      ['https://learn.example.com/{identifier}', 'do_1', 'https://learn.example.com/do_1'],
+      ['/toc/{identifier}?id={identifier}&from=home', 'do_2', 'https://example.com/toc/do_2?id=do_2&from=home'],
+      ['/toc/{identifier}', 'do 3/x', 'https://example.com/toc/do%203%2Fx'],
+      [' https://learn.example.com/all ', 'do_1', 'https://learn.example.com/all'],
+    ])('opens %s for course %s', async (url, identifier, expected) => {
+      await expect(click(url, { ...content, identifier })).resolves.toBe(urlData);
+
+      expect(open.mock.calls).toEqual([[expected, '_blank', 'noopener']]);
+      expect(shared.getResourseLink).toHaveBeenCalledWith({ ...content, identifier, publicCard: undefined });
+    });
+
+    it.each([
+      [undefined], [null], [''], ['   '], [{ url: '/c' }], ['javascript:alert(1)'], ['ftp://example.com/{identifier}'],
+      ['https://exa mple.com/{identifier}'], ['/c/{courseId}'],
+    ])('keeps the existing redirection with %p', async url => {
+      await expect(click(url)).resolves.toBe(urlData);
+
+      expect(open).not.toHaveBeenCalled();
+      expect(shared.getResourseLink.mock.calls[0][0]).toBe(content);
+    });
+
+    it.each([
+      ['no configuration', undefined],
+      ['a null configuration', null],
+      ['no content', {}],
+      ['a null content', { content: null }],
+      ['no showcasedCourses', { content: {} }],
+      ['a null showcasedCourses', { content: { showcasedCourses: null } }],
+      ['no courseRedirectUrl key', { content: { showcasedCourses: { title: 'Courses' } } }],
+    ])('keeps the existing redirection with %s', async (_case, configDetails) => {
+      initService.configDetails = configDetails;
+
+      await expect(withCourseRedirect(shared, initService).getResourseLink(content)).resolves.toBe(urlData);
+
+      expect(open).not.toHaveBeenCalled();
+      expect(shared.getResourseLink.mock.calls[0][0]).toBe(content);
+    });
+
+    it.each([[undefined], [null], [{}], [{ identifier: '' }]])(
+      'keeps the existing redirection when the course is %p', async course => {
+        initService.configDetails = tenant({ showcasedCourses: { courseRedirectUrl: '/c/{identifier}' } });
+
+        await withCourseRedirect(shared, initService).getResourseLink(course);
+
+        expect(open).not.toHaveBeenCalled();
+        expect(shared.getResourseLink.mock.calls).toEqual([[course]]);
+      });
+
+    it.each([
+      ['appConfig', undefined],
+      ['portalURL', {}],
+    ])('without %s, opens absolute urls and keeps the existing redirection for relative ones', async (_case, appConfig) => {
+      initService.appConfig = appConfig;
+
+      await click('/c/{identifier}');
+      expect(open).not.toHaveBeenCalled();
+      expect(shared.getResourseLink.mock.calls[0][0]).toBe(content);
+
+      await click('https://learn.example.com/{identifier}');
+      expect(open.mock.calls).toEqual([['https://learn.example.com/do_1', '_blank', 'noopener']]);
+    });
+
+    it('initialises without an appConfig', () => {
+      initService.appConfig = undefined;
+
+      expect(() => init()).not.toThrow();
+      expect(component.loading).toBe(false);
+    });
+
+    it('passes the remaining arguments on to the library', async () => {
+      initService.configDetails = tenant({ showcasedCourses: { courseRedirectUrl: '/c/{identifier}' } });
+
+      await withCourseRedirect(shared, initService).getResourseLink(content, [], true, { identifier: 'base' }, 'ml_1');
+
+      expect(shared.getResourseLink)
+        .toHaveBeenCalledWith({ ...content, publicCard: undefined }, [], true, { identifier: 'base' }, 'ml_1');
+      // the clicked course is also sent to telemetry, so it must not be changed
+      expect(content.publicCard).toEqual({ baseUrl: 'https://example.com' });
+    });
+
+    it('is provided inside the default theme only', async () => {
+      initService.configDetails = tenant({ showcasedCourses: { courseRedirectUrl: '/c/{identifier}' } });
+      TestBed.configureTestingModule({
+        declarations: [DefaultThemeComponent],
+        providers: [
+          { provide: WidgetContentLibService, useValue: shared },
+          { provide: InitService, useValue: initService },
+          { provide: TenantService, useValue: tenantService },
+          { provide: Router, useValue: router },
+          { provide: ActivatedRoute, useValue: route },
+          { provide: EventService, useValue: eventService },
+          { provide: AppTelemetryService, useValue: telemetryService },
+          { provide: HttpClient, useValue: http },
+        ],
+      }).overrideComponent(DefaultThemeComponent, { set: { template: '' } });
+      const injector = TestBed.createComponent(DefaultThemeComponent).debugElement.injector;
+
+      await injector.get(WidgetContentLibService).getResourseLink(content);
+
+      expect(open).toHaveBeenCalledWith('https://example.com/c/do_1', '_blank', 'noopener');
+      expect(TestBed.inject(WidgetContentLibService)).toBe(shared);
+    });
+
+    it('leaves the service shared by the other themes untouched', () => {
+      const original = shared.getResourseLink;
+      const scoped = withCourseRedirect(shared, initService);
+
+      expect(shared.getResourseLink).toBe(original);
+      expect((scoped as any).telemetryData).toBe(shared.telemetryData);
     });
   });
 
